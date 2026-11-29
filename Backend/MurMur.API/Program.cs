@@ -46,13 +46,21 @@ var cauHinhSupabase = boXayDung.Configuration
     ?? throw new InvalidOperationException(
         "Thieu cau hinh Supabase."
     );
+    
+var thieuSupabase = new List<string>();
 
-if (string.IsNullOrWhiteSpace(cauHinhSupabase.Url) ||
-    string.IsNullOrWhiteSpace(cauHinhSupabase.ServiceRoleKey) ||
-    string.IsNullOrWhiteSpace(cauHinhSupabase.BucketName))
+if (string.IsNullOrWhiteSpace(cauHinhSupabase.Url))
+    thieuSupabase.Add("Supabase__Url");
+if (string.IsNullOrWhiteSpace(cauHinhSupabase.ServiceRoleKey))
+    thieuSupabase.Add("Supabase__ServiceRoleKey");
+if (string.IsNullOrWhiteSpace(cauHinhSupabase.BucketName))
+    thieuSupabase.Add("Supabase__BucketName");
+
+if (thieuSupabase.Count > 0)
 {
     throw new InvalidOperationException(
-        "Cau hinh Supabase khong hop le."
+        "Cau hinh Supabase khong hop le. Thieu: "
+        + string.Join(", ", thieuSupabase)
     );
 }
 
