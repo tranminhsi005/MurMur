@@ -1,0 +1,19 @@
+# .NET / Visual Studio
+.vs/
+bin/
+obj/
+build-check/
+*.user
+*.suo
+
+# Frontend
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+
+# Bi mat
+appsettings.Development.json
+.dev.vars
+.wrangler/

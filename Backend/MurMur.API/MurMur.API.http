@@ -1,0 +1,6 @@
+@MurMur.API_HostAddress = http://localhost:5126
+
+GET {{MurMur.API_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

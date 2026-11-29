@@ -1,0 +1,2480 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>MurMur – Share your thoughts</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --bg: #f4f4f5;
+        --card: #fff;
+        --ink: #0a0a0a;
+        --mute: #737373;
+        --line: #ececec;
+        --soft: #f5f5f5;
+        --inv: #0a0a0a;
+        --invt: #fff;
+        --glow: rgba(0, 0, 0, 0.07);
+        --ease: cubic-bezier(0.22, 1, 0.36, 1);
+        --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+        box-sizing: border-box;
+        padding-top: env(safe-area-inset-top, 0px);
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme="light"]) {
+          --bg: #09090b;
+          --card: #131316;
+          --ink: #fafafa;
+          --mute: #8b8b95;
+          --line: #222227;
+          --soft: #1b1b20;
+          --inv: #fafafa;
+          --invt: #0a0a0a;
+          --glow: rgba(255, 255, 255, 0.1);
+        }
+      }
+      :root[data-theme="dark"] {
+        --bg: #09090b;
+        --card: #131316;
+        --ink: #fafafa;
+        --mute: #8b8b95;
+        --line: #222227;
+        --soft: #1b1b20;
+        --inv: #fafafa;
+        --invt: #0a0a0a;
+        --glow: rgba(255, 255, 255, 0.1);
+      }
+      html {
+        scroll-behavior: smooth;
+        scroll-padding-top: env(safe-area-inset-top, 0px);
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+      }
+      body {
+        background: var(--bg);
+        color: var(--ink);
+        font-family:
+          "Plus Jakarta Sans",
+          system-ui,
+          -apple-system,
+          "Segoe UI",
+          Arial,
+          sans-serif;
+        min-height: 100vh;
+        overflow-x: hidden;
+        -webkit-font-smoothing: antialiased;
+        transition:
+          background 0.4s,
+          color 0.4s;
+      }
+      button,
+      input,
+      textarea {
+        font: inherit;
+        color: inherit;
+      }
+      button {
+        cursor: pointer;
+        border: 0;
+        background: none;
+      }
+      svg.i {
+        width: 1.25em;
+        height: 1.25em;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        flex: none;
+      }
+      /* nền động */
+      .bg {
+        position: fixed;
+        inset: 0;
+        z-index: -1;
+        overflow: hidden;
+        pointer-events: none;
+      }
+      .bg i {
+        position: absolute;
+        width: 46vmax;
+        height: 46vmax;
+        border-radius: 50%;
+        filter: blur(90px);
+        background: var(--glow);
+        animation: float 18s ease-in-out infinite alternate;
+      }
+      .bg i:nth-child(1) {
+        top: -15vmax;
+        left: -10vmax;
+      }
+      .bg i:nth-child(2) {
+        bottom: -18vmax;
+        right: -8vmax;
+        animation-duration: 23s;
+      }
+      @keyframes float {
+        to {
+          transform: translate(8vmax, 6vmax) scale(1.15);
+        }
+      }
+      /* nút */
+      .btn {
+        position: relative;
+        overflow: hidden;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        background: var(--inv);
+        color: var(--invt);
+        font-weight: 700;
+        font-size: 14px;
+        padding: 12px 20px;
+        border-radius: 14px;
+        transition:
+          transform 0.25s var(--spring),
+          opacity 0.2s,
+          box-shadow 0.3s;
+      }
+      .btn:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 10px 28px -8px var(--ink);
+      }
+      .btn:active {
+        transform: scale(0.96);
+      }
+      .btn.ghost {
+        background: var(--soft);
+        color: var(--ink);
+      }
+      .btn.ghost:hover {
+        box-shadow: none;
+      }
+      .btn.sm {
+        padding: 8px 16px;
+        font-size: 13px;
+        border-radius: 999px;
+      }
+      .btn[disabled] {
+        opacity: 0.35;
+        pointer-events: none;
+      }
+      .rp {
+        position: absolute;
+        border-radius: 50%;
+        background: currentColor;
+        opacity: 0.25;
+        transform: scale(0);
+        animation: rp 0.6s var(--ease) forwards;
+        pointer-events: none;
+      }
+      @keyframes rp {
+        to {
+          transform: scale(1);
+          opacity: 0;
+        }
+      }
+      /* avatar */
+      .av {
+        width: var(--s, 44px);
+        height: var(--s, 44px);
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        color: #fff;
+        font-weight: 800;
+        font-size: calc(var(--s, 44px) * 0.36);
+        flex: none;
+        background: var(--inv);
+        color: var(--invt);
+        box-shadow:
+          0 0 0 2px var(--card),
+          0 0 0 3px var(--line);
+      }
+      /* ===== Auth ===== */
+      #auth {
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        padding: 24px;
+      }
+      .ac {
+        width: min(440px, 100%);
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 28px;
+        padding: 38px 34px;
+        box-shadow: 0 40px 80px -30px rgba(0, 0, 0, 0.25);
+      }
+      .logo {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      .logo b {
+        width: 46px;
+        height: 46px;
+        border-radius: 16px;
+        background: var(--inv);
+        color: var(--invt);
+        display: grid;
+        place-items: center;
+        animation: wob 5s ease-in-out infinite;
+      }
+      .logo h1 {
+        font-size: 22px;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+      }
+      .logo small {
+        display: block;
+        font-size: 10px;
+        letter-spacing: 0.22em;
+        text-transform: uppercase;
+        color: var(--mute);
+        font-weight: 600;
+      }
+      @keyframes wob {
+        0%,
+        100% {
+          transform: rotate(-6deg);
+        }
+        50% {
+          transform: rotate(6deg) scale(1.06);
+        }
+      }
+      .ac h2 {
+        font-size: 28px;
+        font-weight: 800;
+        letter-spacing: -0.03em;
+        margin: 30px 0 6px;
+      }
+      .ac p.s {
+        color: var(--mute);
+        font-size: 14px;
+        margin-bottom: 22px;
+      }
+      .fl {
+        display: block;
+        margin-bottom: 14px;
+      }
+      .fl span {
+        display: block;
+        font-size: 12px;
+        font-weight: 700;
+        margin-bottom: 6px;
+        color: var(--mute);
+      }
+      .fl input {
+        width: 100%;
+        padding: 13px 15px;
+        border-radius: 14px;
+        border: 1.5px solid var(--line);
+        background: var(--soft);
+        outline: 0;
+        transition:
+          border-color 0.25s,
+          box-shadow 0.3s,
+          background 0.25s;
+      }
+      .fl input:focus {
+        border-color: var(--ink);
+        background: var(--card);
+        box-shadow: 0 0 0 5px var(--glow);
+      }
+      .err {
+        color: #e5484d;
+        font-size: 12.5px;
+        min-height: 18px;
+        margin: 2px 0 8px;
+        font-weight: 600;
+      }
+      .ac .btn {
+        width: 100%;
+        padding: 14px;
+      }
+      .alt {
+        text-align: center;
+        margin-top: 20px;
+        font-size: 13.5px;
+        color: var(--mute);
+      }
+      .alt a {
+        color: var(--ink);
+        font-weight: 800;
+        cursor: pointer;
+        border-bottom: 2px solid transparent;
+        transition: border-color 0.2s;
+      }
+      .alt a:hover {
+        border-color: var(--ink);
+      }
+      .shake {
+        animation: shake 0.45s;
+      }
+      @keyframes shake {
+        20%,
+        60% {
+          transform: translateX(-9px);
+        }
+        40%,
+        80% {
+          transform: translateX(9px);
+        }
+      }
+      /* ===== App layout ===== */
+      #app {
+        max-width: 1280px;
+        margin: 0 auto;
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 24px;
+        padding: 0 16px;
+      }
+      @media (min-width: 1024px) {
+        #app {
+          grid-template-columns: 220px minmax(0, 680px);
+        }
+      }
+      @media (min-width: 1280px) {
+        #app {
+          grid-template-columns: 220px minmax(0, 680px) 280px;
+        }
+      }
+      aside {
+        position: sticky;
+        top: 0;
+        height: 100vh;
+        padding: 28px 0;
+        display: none;
+        flex-direction: column;
+      }
+      @media (min-width: 1024px) {
+        .sb {
+          display: flex;
+        }
+      }
+      @media (min-width: 1280px) {
+        .rs {
+          display: block;
+        }
+      }
+      .nv {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        margin-top: 34px;
+      }
+      .nv a,
+      .nv .dis {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        padding: 12px 16px;
+        border-radius: 14px;
+        color: var(--mute);
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+        position: relative;
+        transition:
+          color 0.25s,
+          background 0.25s,
+          transform 0.3s var(--ease);
+      }
+      .nv a:hover {
+        background: var(--soft);
+        color: var(--ink);
+        transform: translateX(4px);
+      }
+      .nv a.on {
+        background: var(--card);
+        color: var(--ink);
+        font-weight: 800;
+        box-shadow: 0 4px 18px -8px rgba(0, 0, 0, 0.25);
+      }
+      .nv a.on::before {
+        content: "";
+        position: absolute;
+        left: -2px;
+        top: 25%;
+        bottom: 25%;
+        width: 4px;
+        border-radius: 4px;
+        background: var(--ink);
+        animation: grow 0.4s var(--spring);
+      }
+      @keyframes grow {
+        from {
+          transform: scaleY(0);
+        }
+      }
+      .nv .dis {
+        opacity: 0.45;
+        cursor: default;
+      }
+      .nv .dis em {
+        margin-left: auto;
+        font-size: 10px;
+        font-style: normal;
+      }
+      .me {
+        margin-top: auto;
+        border-top: 1px solid var(--line);
+        padding-top: 16px;
+      }
+      .me .row {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        padding: 0 6px 10px;
+      }
+      .me p {
+        font-size: 13px;
+        font-weight: 800;
+      }
+      .me small {
+        color: var(--mute);
+        font-size: 12px;
+      }
+      main {
+        min-height: 100vh;
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-top: 0;
+        border-bottom: 0;
+        padding-bottom: 96px;
+        transition: background 0.4s;
+      }
+      header.top {
+        position: sticky;
+        top: 0;
+        z-index: 30;
+        height: 64px;
+        padding: 0 20px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        background: color-mix(in srgb, var(--card) 85%, transparent);
+        backdrop-filter: blur(18px);
+        border-bottom: 1px solid var(--line);
+      }
+      header.top h1 {
+        font-size: 18px;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+      }
+      .ic {
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        transition:
+          background 0.2s,
+          transform 0.4s var(--spring);
+      }
+      .ic:hover {
+        background: var(--soft);
+        transform: rotate(25deg);
+      }
+      #view {
+        padding: 20px;
+      }
+      .in {
+        animation: vin 0.6s var(--ease) both;
+      }
+      .out {
+        animation: vout 0.22s ease-in both;
+      }
+      @keyframes vin {
+        from {
+          opacity: 0;
+          transform: translateY(22px) scale(0.985);
+          filter: blur(6px);
+        }
+      }
+      @keyframes vout {
+        to {
+          opacity: 0;
+          transform: translateY(-12px) scale(0.99);
+          filter: blur(4px);
+        }
+      }
+      .rv {
+        opacity: 0;
+        transform: translateY(26px);
+        transition:
+          opacity 0.7s var(--ease),
+          transform 0.7s var(--ease);
+        transition-delay: calc(var(--d, 0) * 70ms);
+      }
+      .rv.show {
+        opacity: 1;
+        transform: none;
+      }
+      /* composer & post */
+      .cmp {
+        display: flex;
+        gap: 14px;
+        align-items: center;
+        padding: 16px;
+        border: 1px solid var(--line);
+        border-radius: 22px;
+        background: var(--soft);
+        cursor: text;
+        transition:
+          box-shadow 0.3s,
+          transform 0.3s var(--ease);
+      }
+      .cmp:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 14px 30px -16px rgba(0, 0, 0, 0.3);
+      }
+      .cmp span {
+        color: var(--mute);
+        font-size: 15px;
+        flex: 1;
+      }
+      .post {
+        padding: 20px 4px;
+        border-bottom: 1px solid var(--line);
+      }
+      .post.new {
+        animation: pin 0.8s var(--spring);
+      }
+      @keyframes pin {
+        from {
+          opacity: 0;
+          transform: translateY(-30px) scale(0.94);
+          background: var(--glow);
+        }
+      }
+      .ph {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        cursor: pointer;
+      }
+      .ph b {
+        font-size: 14.5px;
+        font-weight: 800;
+        display: block;
+      }
+      .ph small {
+        color: var(--mute);
+        font-size: 12px;
+      }
+      .pb {
+        margin: 12px 0 0 56px;
+        font-size: 15px;
+        line-height: 1.7;
+        white-space: pre-wrap;
+      }
+      .pimg {
+        margin: 12px 0 0 56px;
+        height: 220px;
+        border-radius: 20px;
+        overflow: hidden;
+        position: relative;
+      }
+      .pimg div {
+        position: absolute;
+        inset: 0;
+        filter: grayscale(1);
+        transition: transform 0.8s var(--ease);
+      }
+      .pimg:hover div {
+        transform: scale(1.08) rotate(0.5deg);
+      }
+      .act {
+        display: flex;
+        gap: 6px;
+        margin: 12px 0 0 48px;
+      }
+      .act button {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        padding: 8px 12px;
+        border-radius: 999px;
+        color: var(--mute);
+        font-size: 13px;
+        font-weight: 700;
+        transition:
+          background 0.2s,
+          color 0.2s,
+          transform 0.3s var(--spring);
+      }
+      .act button:hover {
+        background: var(--soft);
+        color: var(--ink);
+      }
+      .act button:active {
+        transform: scale(0.88);
+      }
+      .act .lk.on {
+        color: #f43f5e;
+      }
+      .act .lk.on svg {
+        fill: #f43f5e;
+        animation: pop 0.55s var(--spring);
+      }
+      @keyframes pop {
+        0% {
+          transform: scale(0.3);
+        }
+        60% {
+          transform: scale(1.5) rotate(-10deg);
+        }
+        100% {
+          transform: scale(1);
+        }
+      }
+      .burst {
+        position: fixed;
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        pointer-events: none;
+        z-index: 99;
+        animation: bst 0.8s var(--ease) forwards;
+      }
+      @keyframes bst {
+        to {
+          transform: translate(var(--x), var(--y)) scale(0);
+          opacity: 0;
+        }
+      }
+      .cm {
+        display: grid;
+        grid-template-rows: 0fr;
+        transition: grid-template-rows 0.45s var(--ease);
+        margin-left: 56px;
+      }
+      .cm.open {
+        grid-template-rows: 1fr;
+      }
+      .cm > div {
+        overflow: hidden;
+      }
+      .c1 {
+        display: flex;
+        gap: 10px;
+        padding: 10px 0;
+        font-size: 13.5px;
+        animation: vin 0.5s var(--ease) both;
+      }
+      .c1 b {
+        font-weight: 800;
+      }
+      .c1 p {
+        color: var(--mute);
+        margin-top: 2px;
+      }
+      .ci {
+        display: flex;
+        gap: 8px;
+        margin: 6px 0 4px;
+      }
+      .ci input {
+        flex: 1;
+        padding: 10px 14px;
+        border-radius: 999px;
+        border: 1.5px solid var(--line);
+        background: var(--soft);
+        outline: 0;
+        transition: border-color 0.2s;
+      }
+      .ci input:focus {
+        border-color: var(--ink);
+      }
+      /* search & profile */
+      .sbx {
+        position: relative;
+        margin-bottom: 18px;
+      }
+      .sbx svg {
+        position: absolute;
+        left: 16px;
+        top: 50%;
+        transform: translateY(-50%);
+        color: var(--mute);
+      }
+      .sbx input {
+        width: 100%;
+        padding: 15px 18px 15px 46px;
+        border-radius: 18px;
+        border: 1.5px solid var(--line);
+        background: var(--soft);
+        outline: 0;
+        transition: 0.3s var(--ease);
+      }
+      .sbx input:focus {
+        border-color: var(--ink);
+        background: var(--card);
+        box-shadow: 0 0 0 6px var(--glow);
+      }
+      .uc {
+        display: flex;
+        gap: 14px;
+        align-items: center;
+        padding: 14px;
+        border-radius: 18px;
+        transition:
+          background 0.25s,
+          transform 0.35s var(--ease);
+        animation: vin 0.6s var(--ease) both;
+        animation-delay: calc(var(--d, 0) * 60ms);
+      }
+      .uc:hover {
+        background: var(--soft);
+        transform: translateX(6px);
+      }
+      .uc .t {
+        flex: 1;
+        min-width: 0;
+        cursor: pointer;
+      }
+      .uc b {
+        font-size: 14.5px;
+        display: block;
+      }
+      .uc small {
+        color: var(--mute);
+        font-size: 12.5px;
+      }
+      .cover {
+        height: 190px;
+        border-radius: 24px;
+        position: relative;
+        overflow: hidden;
+        background: linear-gradient(120deg, #0a0a0a, #52525b, #d4d4d8, #27272a);
+        background-size: 200% 200%;
+        animation: gr 9s ease infinite;
+      }
+      @keyframes gr {
+        50% {
+          background-position: 100% 50%;
+        }
+      }
+      .cover::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: radial-gradient(
+          circle at 20% 120%,
+          rgba(255, 255, 255, 0.35),
+          transparent 55%
+        );
+      }
+      .pf {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-end;
+        margin: -46px 18px 0;
+        position: relative;
+        z-index: 1;
+      }
+      .pf .av {
+        --s: 96px;
+        box-shadow: 0 0 0 5px var(--card);
+        animation: pop 0.8s var(--spring) 0.2s both;
+      }
+      .pn {
+        margin: 14px 6px 0;
+      }
+      .pn h2 {
+        font-size: 24px;
+        font-weight: 800;
+        letter-spacing: -0.03em;
+      }
+      .pn small {
+        color: var(--mute);
+      }
+      .pn p {
+        margin: 10px 0;
+        line-height: 1.7;
+        font-size: 14.5px;
+      }
+      .st {
+        display: flex;
+        gap: 26px;
+        margin: 8px 6px 18px;
+        font-size: 13px;
+        color: var(--mute);
+      }
+      .st b {
+        color: var(--ink);
+        font-size: 17px;
+        font-weight: 800;
+        display: block;
+      }
+      .tabs {
+        display: flex;
+        border-bottom: 1px solid var(--line);
+        position: relative;
+      }
+      .tabs button {
+        flex: 1;
+        padding: 14px;
+        font-weight: 700;
+        font-size: 14px;
+        color: var(--mute);
+      }
+      .tabs button.on {
+        color: var(--ink);
+      }
+      .tabs u {
+        position: absolute;
+        bottom: -1px;
+        left: 0;
+        width: 50%;
+        height: 3px;
+        border-radius: 3px;
+        background: var(--ink);
+        transition: transform 0.45s var(--spring);
+      }
+      .empty {
+        text-align: center;
+        color: var(--mute);
+        padding: 50px 0;
+        font-size: 14px;
+      }
+      /* modal */
+      .mk {
+        position: fixed;
+        inset: 0;
+        z-index: 80;
+        display: grid;
+        place-items: center;
+        padding: 20px;
+        background: rgba(0, 0, 0, 0.45);
+        backdrop-filter: blur(8px);
+        animation: fi 0.3s both;
+      }
+      .mk.out {
+        animation: fo 0.25s both;
+      }
+      @keyframes fi {
+        from {
+          opacity: 0;
+        }
+      }
+      @keyframes fo {
+        to {
+          opacity: 0;
+        }
+      }
+      .md {
+        width: min(560px, 100%);
+        background: var(--card);
+        border-radius: 28px;
+        padding: 24px;
+        box-shadow: 0 50px 100px -30px #000;
+        animation: mi 0.5s var(--spring) both;
+      }
+      .mk.out .md {
+        animation: mo 0.25s ease-in both;
+      }
+      @keyframes mi {
+        from {
+          opacity: 0;
+          transform: translateY(50px) scale(0.9);
+        }
+      }
+      @keyframes mo {
+        to {
+          opacity: 0;
+          transform: translateY(30px) scale(0.94);
+        }
+      }
+      .md h3 {
+        font-size: 18px;
+        font-weight: 800;
+        margin-bottom: 14px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .md textarea {
+        width: 100%;
+        min-height: 150px;
+        border: 0;
+        outline: 0;
+        resize: none;
+        background: transparent;
+        font-size: 17px;
+        line-height: 1.6;
+      }
+      .mf {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        border-top: 1px solid var(--line);
+        padding-top: 14px;
+        font-size: 12px;
+        color: var(--mute);
+        font-weight: 700;
+      }
+      .toast {
+        position: fixed;
+        left: 50%;
+        bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+        transform: translateX(-50%);
+        z-index: 99;
+        background: var(--inv);
+        color: var(--invt);
+        padding: 12px 20px;
+        border-radius: 999px;
+        font-size: 13.5px;
+        font-weight: 700;
+        animation: ti 0.5s var(--spring) both;
+      }
+      .toast.out {
+        animation: to 0.3s ease-in both;
+      }
+      @keyframes ti {
+        from {
+          opacity: 0;
+          transform: translate(-50%, 30px) scale(0.8);
+        }
+      }
+      @keyframes to {
+        to {
+          opacity: 0;
+          transform: translate(-50%, 16px) scale(0.9);
+        }
+      }
+      .rs .card {
+        border: 1px solid var(--line);
+        background: var(--card);
+        border-radius: 22px;
+        padding: 20px;
+        margin-bottom: 16px;
+        animation: vin 0.8s var(--ease) both;
+      }
+      .rs h4 {
+        font-size: 15px;
+        font-weight: 800;
+        margin-bottom: 10px;
+      }
+      .rs p {
+        font-size: 13px;
+        line-height: 1.8;
+        color: var(--mute);
+      }
+      .rs .q {
+        margin-top: 14px;
+        background: var(--soft);
+        padding: 14px;
+        border-radius: 14px;
+        color: var(--ink);
+        font-weight: 700;
+        font-size: 13.5px;
+      }
+      .mob {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 40;
+        display: flex;
+        justify-content: space-around;
+        align-items: center;
+        padding: 10px 16px calc(10px + env(safe-area-inset-bottom, 0px));
+        background: color-mix(in srgb, var(--card) 90%, transparent);
+        backdrop-filter: blur(18px);
+        border-top: 1px solid var(--line);
+        animation: up 0.7s var(--ease) both;
+      }
+      @keyframes up {
+        from {
+          transform: translateY(100%);
+        }
+      }
+      .mob a,
+      .mob button {
+        display: grid;
+        place-items: center;
+        gap: 3px;
+        font-size: 10px;
+        font-weight: 700;
+        color: var(--mute);
+        padding: 4px 10px;
+        transition: transform 0.3s var(--spring);
+      }
+      .mob a.on {
+        color: var(--ink);
+      }
+      .mob a:active {
+        transform: scale(0.85);
+      }
+      .mob .pl {
+        width: 46px;
+        height: 46px;
+        border-radius: 16px;
+        background: var(--inv);
+        color: var(--invt);
+      }
+      @media (min-width: 1024px) {
+        .mob {
+          display: none;
+        }
+        main {
+          padding-bottom: 32px;
+        }
+      }
+      .mo {
+        display: none;
+      }
+      .hu {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        cursor: pointer;
+        font-size: 12px;
+        font-weight: 800;
+      }
+      .hu b {
+        display: none;
+      }
+      @media (min-width: 640px) {
+        .hu b {
+          display: inline;
+        }
+      }
+      @media (max-width: 1023px) {
+        .mo {
+          display: grid;
+        }
+      }
+      .bd {
+        margin-left: auto;
+        font-style: normal;
+        font-size: 11px;
+        font-weight: 800;
+        background: var(--inv);
+        color: var(--invt);
+        min-width: 20px;
+        height: 20px;
+        border-radius: 99px;
+        display: grid;
+        place-items: center;
+        padding: 0 6px;
+        animation: pop 0.5s var(--spring);
+      }
+      .bd:empty {
+        display: none;
+      }
+      .mob a {
+        position: relative;
+      }
+      .mob .bd {
+        position: absolute;
+        top: -4px;
+        right: 0;
+        min-width: 16px;
+        height: 16px;
+        font-size: 9px;
+        padding: 0 4px;
+      }
+      /* chat */
+      #view.flush {
+        padding: 0;
+      }
+      main:has(.flush) {
+        padding-bottom: 78px;
+      }
+      .chat {
+        display: grid;
+        grid-template-columns: 1fr;
+        height: calc(100svh - 64px - 78px);
+        overflow: hidden;
+        position: relative;
+      }
+      @media (min-width: 640px) {
+        .chat {
+          grid-template-columns: 250px 1fr;
+        }
+      }
+      @media (min-width: 1024px) {
+        .chat {
+          height: calc(100vh - 64px);
+        }
+        main:has(.flush) {
+          padding-bottom: 0;
+        }
+      }
+      .cl {
+        border-right: 1px solid var(--line);
+        overflow-y: auto;
+      }
+      .ch {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 22px 18px 16px;
+        border-bottom: 1px solid var(--line);
+        position: sticky;
+        top: 0;
+        background: var(--card);
+        z-index: 2;
+      }
+      .ch h2 {
+        font-size: 20px;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+      }
+      .ch small {
+        color: var(--mute);
+        font-size: 12px;
+      }
+      .ci2 {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        padding: 14px 18px;
+        border-bottom: 1px solid var(--line);
+        cursor: pointer;
+        position: relative;
+        transition:
+          background 0.25s,
+          transform 0.35s var(--ease);
+        animation: vin 0.6s var(--ease) both;
+        animation-delay: calc(var(--d, 0) * 70ms);
+      }
+      .ci2:hover,
+      .ci2.on {
+        background: var(--soft);
+      }
+      .ci2:hover {
+        transform: translateX(4px);
+      }
+      .ci2.on::before {
+        content: "";
+        position: absolute;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        width: 3px;
+        background: var(--ink);
+        animation: grow 0.4s var(--spring);
+      }
+      .ci2 .t {
+        flex: 1;
+        min-width: 0;
+      }
+      .ci2 b {
+        font-size: 14px;
+        display: block;
+      }
+      .ci2 small {
+        color: var(--mute);
+        font-size: 12.5px;
+        display: block;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .ci2 .rt {
+        display: grid;
+        justify-items: end;
+        gap: 6px;
+      }
+      .ci2 .rt small {
+        font-size: 11px;
+      }
+      .ci2 .bd {
+        margin: 0;
+      }
+      .od {
+        position: absolute;
+        left: 52px;
+        top: 46px;
+        width: 11px;
+        height: 11px;
+        border-radius: 50%;
+        background: var(--ink);
+        box-shadow: 0 0 0 2px var(--card);
+      }
+      .cp {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        min-height: 0;
+        background: var(--card);
+      }
+      @media (max-width: 639px) {
+        .cp {
+          position: absolute;
+          inset: 0;
+          transform: translateX(100%);
+          transition: transform 0.5s var(--ease);
+          z-index: 3;
+        }
+        .chat.open .cp {
+          transform: none;
+        }
+      }
+      @media (min-width: 640px) {
+        .bk {
+          display: none;
+        }
+      }
+      .cin {
+        display: flex;
+        flex-direction: column;
+        height: 100%;
+        min-height: 0;
+      }
+      .cph {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        padding: 14px 18px;
+        border-bottom: 1px solid var(--line);
+      }
+      .cph b {
+        font-size: 14.5px;
+        display: block;
+      }
+      .cph small {
+        color: var(--mute);
+        font-size: 12px;
+      }
+      .ms {
+        flex: 1;
+        overflow-y: auto;
+        padding: 18px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .bb {
+        max-width: 78%;
+        align-self: flex-start;
+        position: relative;
+        animation: bi 0.45s var(--spring) both;
+        transform-origin: left bottom;
+      }
+      .bb.me {
+        align-self: flex-end;
+        transform-origin: right bottom;
+      }
+      @keyframes bi {
+        from {
+          opacity: 0;
+          transform: scale(0.7) translateY(12px);
+        }
+      }
+      .bb span {
+        display: block;
+        padding: 10px 15px;
+        border-radius: 20px 20px 20px 6px;
+        background: var(--soft);
+        font-size: 14.5px;
+        line-height: 1.5;
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+      .bb.me span {
+        background: var(--inv);
+        color: var(--invt);
+        border-radius: 20px 20px 6px 20px;
+      }
+      .bb.rc span {
+        background: transparent;
+        border: 1px dashed var(--line);
+        color: var(--mute);
+        font-style: italic;
+      }
+      .bb small {
+        display: block;
+        font-size: 10.5px;
+        color: var(--mute);
+        margin: 3px 6px 0;
+      }
+      .bb.me small {
+        text-align: right;
+      }
+      .rcb {
+        position: absolute;
+        right: 100%;
+        top: 8px;
+        margin-right: 6px;
+        font-size: 11px;
+        font-weight: 700;
+        color: var(--mute);
+        background: var(--soft);
+        padding: 4px 9px;
+        border-radius: 99px;
+        opacity: 0;
+        transform: translateX(8px);
+        transition: 0.25s var(--ease);
+      }
+      .bb:hover .rcb {
+        opacity: 1;
+        transform: none;
+      }
+      .ty {
+        display: none;
+        align-self: flex-start;
+        gap: 4px;
+        padding: 14px 16px;
+        border-radius: 20px 20px 20px 6px;
+        background: var(--soft);
+        margin: 0 18px 8px;
+      }
+      .ty.on {
+        display: flex;
+        animation: bi 0.4s var(--spring);
+      }
+      .ty i {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--mute);
+        animation: dt 1s infinite;
+      }
+      .ty i:nth-child(2) {
+        animation-delay: 0.15s;
+      }
+      .ty i:nth-child(3) {
+        animation-delay: 0.3s;
+      }
+      @keyframes dt {
+        40% {
+          transform: translateY(-5px);
+          opacity: 0.4;
+        }
+      }
+      .cf {
+        display: flex;
+        gap: 10px;
+        padding: 12px 16px;
+        border-top: 1px solid var(--line);
+      }
+      .cf input {
+        flex: 1;
+        min-width: 0;
+        padding: 12px 16px;
+        border-radius: 999px;
+        border: 1.5px solid var(--line);
+        background: var(--soft);
+        outline: 0;
+        transition: 0.25s;
+      }
+      .cf input:focus {
+        border-color: var(--ink);
+        background: var(--card);
+        box-shadow: 0 0 0 5px var(--glow);
+      }
+      .emp {
+        height: 100%;
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        gap: 14px;
+        color: var(--mute);
+        font-size: 14.5px;
+        text-align: center;
+        padding: 20px;
+        animation: vin 0.6s var(--ease) both;
+      }
+      .emp svg {
+        width: 44px;
+        height: 44px;
+        stroke-width: 1.5;
+        animation: wob 4s ease-in-out infinite;
+      }
+      /* thông báo */
+      .nh {
+        display: flex;
+        justify-content: space-between;
+        gap: 14px;
+        align-items: flex-start;
+      }
+      .nh h2 {
+        font-size: 26px;
+        font-weight: 800;
+        letter-spacing: -0.03em;
+      }
+      .nh p {
+        color: var(--mute);
+        font-size: 14px;
+        line-height: 1.6;
+        margin-top: 6px;
+        max-width: 380px;
+      }
+      .ns {
+        display: flex;
+        gap: 12px;
+        margin: 20px 0;
+      }
+      .sc {
+        min-width: 130px;
+        padding: 14px 16px;
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        transition:
+          transform 0.35s var(--spring),
+          box-shadow 0.3s;
+      }
+      .sc:hover {
+        transform: translateY(-4px);
+        box-shadow: 0 16px 30px -18px var(--ink);
+      }
+      .sc small {
+        display: block;
+        font-size: 10.5px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--mute);
+      }
+      .sc b {
+        font-size: 26px;
+        font-weight: 800;
+      }
+      .lh {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 20px 4px 10px;
+      }
+      .lh b {
+        font-size: 15px;
+      }
+      .lh small {
+        display: block;
+        color: var(--mute);
+        font-size: 12.5px;
+        margin-top: 2px;
+      }
+      .lh svg {
+        color: var(--mute);
+      }
+      .ni {
+        display: flex;
+        gap: 14px;
+        align-items: center;
+        padding: 14px 10px;
+        border-radius: 18px;
+        cursor: pointer;
+        transition:
+          background 0.3s,
+          transform 0.35s var(--ease);
+        animation: vin 0.6s var(--ease) both;
+        animation-delay: calc(var(--d, 0) * 60ms);
+      }
+      .ni:hover {
+        background: var(--soft);
+        transform: translateX(5px);
+      }
+      .ni.un {
+        background: var(--soft);
+      }
+      .ni .wrap {
+        position: relative;
+      }
+      .tb {
+        position: absolute;
+        right: -4px;
+        bottom: -4px;
+        width: 22px;
+        height: 22px;
+        border-radius: 50%;
+        background: var(--inv);
+        color: var(--invt);
+        display: grid;
+        place-items: center;
+        font-size: 11px;
+        box-shadow: 0 0 0 2px var(--card);
+      }
+      .ni .t {
+        flex: 1;
+        min-width: 0;
+      }
+      .ni p {
+        font-size: 14px;
+        line-height: 1.5;
+      }
+      .ni small {
+        color: var(--mute);
+        font-size: 12px;
+      }
+      .dot {
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        background: var(--ink);
+        animation: pop 0.5s var(--spring);
+      }
+      .es {
+        display: grid;
+        justify-items: center;
+        gap: 10px;
+        text-align: center;
+        padding: 46px 20px;
+        animation: vin 0.7s var(--ease) both;
+      }
+      .ebx {
+        width: 68px;
+        height: 68px;
+        border-radius: 22px;
+        background: var(--soft);
+        display: grid;
+        place-items: center;
+        color: var(--mute);
+        margin-bottom: 6px;
+        animation: wob 4s ease-in-out infinite;
+      }
+      .ebx svg {
+        width: 28px;
+        height: 28px;
+      }
+      .es h4 {
+        font-size: 16px;
+        font-weight: 800;
+      }
+      .es p {
+        color: var(--mute);
+        font-size: 14px;
+        line-height: 1.7;
+        max-width: 340px;
+      }
+      /* Animate UI Cursor */
+      .cur,
+      .cf2 {
+        position: fixed;
+        left: 0;
+        top: 0;
+        z-index: 1000;
+        pointer-events: none;
+        transform: translate3d(-100px, -100px, 0);
+        will-change: transform;
+      }
+      .cur i,
+      .cf2 i {
+        display: block;
+        font-style: normal;
+        transform: scale(0);
+        opacity: 0;
+        transition:
+          transform 0.25s ease-in,
+          opacity 0.3s;
+      }
+      .cur i {
+        transform-origin: 0 0;
+      }
+      .cur.on i,
+      .cf2.on i {
+        transform: scale(1);
+        opacity: 1;
+        transition:
+          transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1),
+          opacity 0.3s;
+      }
+      .cur svg {
+        display: block;
+        width: 24px;
+        height: 24px;
+        color: var(--ink);
+        filter: drop-shadow(0 0 1.5px var(--card))
+          drop-shadow(0 1px 2px rgba(0, 0, 0, 0.25));
+      }
+      .cf2 i {
+        background: var(--inv);
+        color: var(--invt);
+        padding: 4px 9px;
+        border-radius: 7px;
+        font-size: 12.5px;
+        font-weight: 700;
+        white-space: nowrap;
+        box-shadow: 0 0 0 1.5px var(--card);
+      }
+      @media (pointer: fine) {
+        html.hc,
+        html.hc * {
+          cursor: none !important;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          animation-duration: 0.01ms !important;
+          animation-iteration-count: 1 !important;
+          transition-duration: 0.01ms !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="bg"><i></i><i></i></div>
+    <div id="root"></div>
+    <script>
+      const P = {
+        home: '<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+        search: '<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>',
+        bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21h4"/>',
+        msg: '<path d="M21 12a8 8 0 0 1-11.6 7.1L3 21l1.9-5.7A8 8 0 1 1 21 12z"/>',
+        user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+        plus: '<path d="M12 5v14M5 12h14"/>',
+        out: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
+        heart:
+          '<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/>',
+        cm: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+        share:
+          '<path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7M16 6l-4-4-4 4M12 2v13"/>',
+        x: '<path d="M18 6L6 18M6 6l12 12"/>',
+        moon: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
+        send: '<path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/>',
+      };
+      const ic = (n) => `<svg class="i" viewBox="0 0 24 24">${P[n]}</svg>`;
+      const $ = (s, r = document) => r.querySelector(s),
+        $$ = (s, r = document) => [...r.querySelectorAll(s)];
+      const esc = (s) =>
+        s.replace(
+          /[&<>"]/g,
+          (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c],
+        );
+      /* dữ liệu mẫu */
+      const ME = {
+        u: "ban",
+        n: "Bạn",
+        h: 265,
+        bio: "Người mới của MurMur ✨",
+        f: 0,
+        g: 0,
+        me: 1,
+      };
+      const US = [
+        ME,
+        {
+          u: "minhanh",
+          n: "Minh Anh",
+          h: 330,
+          bio: "Thiết kế sản phẩm. Yêu cà phê và những buổi sáng yên tĩnh.",
+          f: 1284,
+          g: 312,
+        },
+        {
+          u: "quangvu",
+          n: "Quang Vũ",
+          h: 200,
+          bio: "Dev .NET & React. Viết code như viết thơ.",
+          f: 864,
+          g: 190,
+        },
+        {
+          u: "thaotran",
+          n: "Thảo Trần",
+          h: 20,
+          bio: "Nhiếp ảnh phố, du lịch bụi.",
+          f: 2310,
+          g: 421,
+        },
+        {
+          u: "hoanglong",
+          n: "Hoàng Long",
+          h: 150,
+          bio: "Founder, đọc sách và chạy bộ mỗi sáng.",
+          f: 540,
+          g: 88,
+        },
+        {
+          u: "khanhlinh",
+          n: "Khánh Linh",
+          h: 45,
+          bio: "Viết lách – podcast – mèo.",
+          f: 978,
+          g: 205,
+        },
+        {
+          u: "duyphong",
+          n: "Duy Phong",
+          h: 290,
+          bio: "Nhạc indie, vinyl và những đêm dài.",
+          f: 402,
+          g: 150,
+        },
+      ];
+      const usr = (u) => US.find((x) => x.u === u);
+      const av = (u, s) =>
+        `<div class="av" style="--h:${u.h};${s ? `--s:${s}px` : ""}">${u.n
+          .split(" ")
+          .slice(-2)
+          .map((w) => w[0])
+          .join("")
+          .toUpperCase()}</div>`;
+      const PS = [
+        {
+          id: 1,
+          u: "minhanh",
+          t: "Sáng nay Mỹ Tho có sương mỏng. Ngồi cà phê một mình mới nhận ra: thứ xa xỉ nhất là một buổi sáng không vội. ☕",
+          l: 128,
+          co: [["quangvu", "Đẹp quá, cho mình xin địa chỉ quán nhé!"]],
+          a: "2 giờ trước",
+          img: 200,
+        },
+        {
+          id: 2,
+          u: "quangvu",
+          t: "Vừa deploy xong bản đầu tiên của dự án cuối năm. Bug thì vẫn còn, nhưng cảm giác thì tuyệt. 🚀\n\nCảm ơn team đã đồng hành.",
+          l: 96,
+          co: [],
+          a: "5 giờ trước",
+        },
+        {
+          id: 3,
+          u: "thaotran",
+          t: "Hoàng hôn trên sông Tiền chiều qua. Không filter, không chỉnh – chỉ là bầu trời đang tự khoe.",
+          l: 342,
+          co: [
+            ["khanhlinh", "Màu này hiếm thật sự 😍"],
+            ["hoanglong", "Xin ảnh gốc làm hình nền!"],
+          ],
+          a: "Hôm qua",
+          img: 20,
+        },
+        {
+          id: 4,
+          u: "hoanglong",
+          t: "Chạy 10km đầu tiên trong tuần. Quy tắc của mình: đừng nghĩ về quãng đường, chỉ nghĩ đến bước tiếp theo.",
+          l: 57,
+          co: [],
+          a: "Hôm qua",
+        },
+        {
+          id: 5,
+          u: "khanhlinh",
+          t: 'Tập podcast mới: "Những điều mình học được từ việc im lặng". Nghe xong nhớ kể mình nghe cảm nhận nhé 🎧',
+          l: 73,
+          co: [["duyphong", "Đã bookmark, tối nay nghe!"]],
+          a: "2 ngày trước",
+          img: 290,
+        },
+        {
+          id: 6,
+          u: "duyphong",
+          t: "Có những bài hát chỉ hay khi nghe lúc 2 giờ sáng.",
+          l: 211,
+          co: [],
+          a: "3 ngày trước",
+        },
+      ];
+      const S = {
+        log: 0,
+        liked: new Set(),
+        fol: new Set(["minhanh"]),
+        pu: "ban",
+        tab: 0,
+      };
+      /* tiện ích */
+      function rip(e) {
+        const b = e.target.closest(".btn");
+        if (!b) return;
+        const r = b.getBoundingClientRect(),
+          d = Math.max(r.width, r.height) * 2,
+          s = document.createElement("span");
+        s.className = "rp";
+        s.style.cssText = `width:${d}px;height:${d}px;left:${e.clientX - r.left - d / 2}px;top:${e.clientY - r.top - d / 2}px`;
+        b.appendChild(s);
+        setTimeout(() => s.remove(), 650);
+      }
+      document.addEventListener("pointerdown", rip);
+      function toast(m) {
+        $$(".toast").forEach((t) => t.remove());
+        const t = document.createElement("div");
+        t.className = "toast";
+        t.textContent = m;
+        document.body.appendChild(t);
+        setTimeout(() => {
+          t.classList.add("out");
+          setTimeout(() => t.remove(), 300);
+        }, 2000);
+      }
+      function count(el, to) {
+        const t0 = performance.now();
+        (function f(t) {
+          const p = Math.min(1, (t - t0) / 1100);
+          el.textContent = Math.round(
+            to * (1 - Math.pow(1 - p, 4)),
+          ).toLocaleString("vi-VN");
+          if (p < 1) requestAnimationFrame(f);
+        })(t0);
+      }
+      function burst(x, y) {
+        for (let i = 0; i < 10; i++) {
+          const b = document.createElement("i");
+          b.className = "burst";
+          const a = (i / 10) * 6.28,
+            r = 30 + Math.random() * 30;
+          b.style.cssText = `left:${x}px;top:${y}px;background:hsl(${340 + Math.random() * 40},90%,60%);--x:${Math.cos(a) * r}px;--y:${Math.sin(a) * r}px`;
+          document.body.appendChild(b);
+          setTimeout(() => b.remove(), 800);
+        }
+      }
+      const io = new IntersectionObserver(
+        (es) =>
+          es.forEach((e) => {
+            if (e.isIntersecting) {
+              e.target.classList.add("show");
+              io.unobserve(e.target);
+            }
+          }),
+        { threshold: 0.1 },
+      );
+      const reveal = (r) =>
+        $$(".rv", r).forEach((e, i) => {
+          e.style.setProperty("--d", Math.min(i, 6));
+          io.observe(e);
+        });
+      function theme() {
+        const r = document.documentElement,
+          d =
+            r.dataset.theme === "dark" ||
+            (!r.dataset.theme &&
+              matchMedia("(prefers-color-scheme:dark)").matches);
+        r.dataset.theme = d ? "light" : "dark";
+      }
+      /* components */
+      function post(p, i) {
+        const u = usr(p.u),
+          on = S.liked.has(p.id);
+        return `<article class="post rv${p.nw ? " new" : ""}" data-id="${p.id}"><div class="ph" data-u="${u.u}">${av(u)}<div><b>${esc(u.n)}</b><small>@${u.u} · ${p.a}</small></div></div><p class="pb">${esc(p.t)}</p>${p.img != null ? `<div class="pimg"><div style="background:linear-gradient(135deg,hsl(${p.img},80%,62%),hsl(${p.img + 60},75%,38%))"></div></div>` : ""}<div class="act"><button class="lk${on ? " on" : ""}" data-a="like">${ic("heart")}<span>${p.l + (on ? 1 : 0)}</span></button><button data-a="cm">${ic("cm")}<span>${p.co.length}</span></button><button data-a="sh">${ic("share")}Chia sẻ</button></div><div class="cm"><div>${p.co.map((c) => cmt(c)).join("")}<div class="ci"><input placeholder="Viết bình luận..." maxlength="200"><button class="btn sm" data-a="send">${ic("send")}</button></div></div></div></article>`;
+      }
+      const cmt = (c) => {
+        const u = usr(c[0]);
+        return `<div class="c1">${av(u, 32)}<div><b>${esc(u.n)}</b><p>${esc(c[1])}</p></div></div>`;
+      };
+      function ucard(u, i) {
+        return `<div class="uc" style="--d:${i}">${av(u, 48)}<div class="t" data-u="${u.u}"><b>${esc(u.n)}</b><small>@${u.u} · ${u.f.toLocaleString("vi-VN")} người theo dõi</small></div>${u.me ? "" : fb(u)}</div>`;
+      }
+      const fb = (u) =>
+        `<button class="btn sm${S.fol.has(u.u) ? " ghost" : ""}" data-f="${u.u}">${S.fol.has(u.u) ? "Đang theo dõi" : "Theo dõi"}</button>`;
+      /* views */
+      const V = {
+        "tin-nhan": () => chatV(),
+        "thong-bao": () => noteV(),
+        "bang-tin": () =>
+          `<div class="cmp rv" data-a="new">${av(ME, 44)}<span>Bạn đang nghĩ gì?</span><button class="btn sm">${ic("plus")}Đăng</button></div><div id="feed">${PS.map(post).join("")}</div>`,
+        "tim-kiem": () =>
+          `<div class="sbx rv">${ic("search")}<input id="q" placeholder="Tìm theo tên hoặc username..." autocomplete="off"></div><div id="res">${US.slice(1).map(ucard).join("")}</div>`,
+        "ho-so": () => {
+          const u = usr(S.pu),
+            mp = PS.filter((p) => p.u === u.u),
+            fo = S.fol.has(u.u) ? 1 : 0;
+          return `<div class="cover" style="--h:${u.h}"></div><div class="pf">${av(u, 96)}${u.me ? `<button class="btn ghost sm" data-a="edit">Chỉnh sửa hồ sơ</button>` : fb(u)}</div><div class="pn"><h2>${esc(u.n)}</h2><small>@${u.u}</small><p>${esc(u.bio)}</p></div><div class="st"><div><b data-c="${u.f + fo}">0</b>người theo dõi</div><div><b data-c="${u.g}">0</b>đang theo dõi</div><div><b data-c="${mp.length}">0</b>bài viết</div></div><div class="tabs"><button class="on" data-t="0">Bài viết</button><button data-t="1">Đã thích</button><u></u></div><div id="pp">${tabHtml(u, 0)}</div>`;
+        },
+      };
+      function tabHtml(u, t) {
+        const l = t
+          ? PS.filter((p) => S.liked.has(p.id))
+          : PS.filter((p) => p.u === u.u);
+        return l.length
+          ? l.map(post).join("")
+          : `<div class="empty">${t ? "Chưa có bài viết nào được thích." : "Chưa có bài viết nào."}</div>`;
+      }
+      const shell = () =>
+        `<div id="app"><aside class="sb"><div class="logo" style="margin-top:0"><b>${ic("msg")}</b><div><h1>MURMUR</h1><small>Share your thoughts</small></div></div><nav class="nv"><a data-go="bang-tin">${ic("home")}Bảng tin</a><a data-go="tim-kiem">${ic("search")}Tìm kiếm</a><a data-go="thong-bao">${ic("bell")}Thông báo<em class="bd" data-bd="n"></em></a><a data-go="tin-nhan">${ic("msg")}Tin nhắn<em class="bd" data-bd="m"></em></a><a data-go="ho-so" data-me="1">${ic("user")}Trang cá nhân</a></nav><button class="btn" style="margin-top:28px" data-a="new">${ic("plus")}Tạo bài viết</button><div class="me"><div class="row">${av(ME, 40)}<div><p>${ME.n}</p><small>@${ME.u}</small></div></div><div class="nv" style="margin:0"><a data-a="out">${ic("out")}Đăng xuất</a></div></div></aside><main><header class="top"><h1>MurMur</h1><div style="display:flex;align-items:center;gap:6px"><button class="ic" data-a="theme" aria-label="Đổi giao diện">${ic("moon")}</button><button class="ic mo" data-a="out" aria-label="Đăng xuất">${ic("out")}</button><div class="hu" data-u="${ME.u}">${av(ME, 32)}<b>${esc(ME.n)}</b></div></div></header><div id="view"></div></main><aside class="rs"><div class="card"><h4>Về MurMur</h4><p>MurMur là không gian để chia sẻ suy nghĩ, kết nối với mọi người và bắt đầu những cuộc trò chuyện mới.</p><div class="q">Mỗi suy nghĩ đều xứng đáng được lắng nghe.</div></div><div class="card" style="animation-delay:.15s"><h4>Gợi ý theo dõi</h4>${US.slice(
+          2,
+          5,
+        )
+          .map(
+            (u) =>
+              `<div class="uc" style="padding:8px 0" >${av(u, 36)}<div class="t" data-u="${u.u}"><b style="font-size:13px">${u.n}</b></div></div>`,
+          )
+          .join(
+            "",
+          )}</div><p style="padding:0 6px;font-size:12px;color:var(--mute)">© 2026 MurMur</p></aside></div><nav class="mob"><a data-go="bang-tin">${ic("home")}Bảng tin</a><a data-go="tim-kiem">${ic("search")}Tìm kiếm</a><button class="pl" data-a="new" aria-label="Tạo bài viết">${ic("plus")}</button><a data-go="thong-bao">${ic("bell")}Thông báo<em class="bd" data-bd="n"></em></a><a data-go="tin-nhan">${ic("msg")}Tin nhắn<em class="bd" data-bd="m"></em></a></nav>`;
+      const authV = (m) => {
+        const r = m === "dang-ky";
+        return `<div id="auth"><div class="ac in"><div class="logo"><b>${ic("msg")}</b><div><h1>MURMUR</h1><small>Share your thoughts</small></div></div><h2>${r ? "Tạo tài khoản" : "Chào mừng trở lại"}</h2><p class="s">${r ? "Tham gia để chia sẻ suy nghĩ của bạn." : "Đăng nhập để tiếp tục cuộc trò chuyện."}</p><div id="fm">${r ? '<label class="fl"><span>Họ và tên</span><input id="hn" placeholder="Nguyễn Văn A"></label>' : ""}<label class="fl"><span>Email</span><input id="em" type="email" placeholder="example@gmail.com"></label><label class="fl"><span>Mật khẩu</span><input id="mk" type="password" placeholder="Nhập mật khẩu"></label><div class="err" id="er"></div><button class="btn" data-a="auth">${r ? "Đăng ký" : "Đăng nhập"}</button></div><p class="alt">${r ? "Đã có tài khoản?" : "Chưa có tài khoản?"} <a data-go="${r ? "dang-nhap" : "dang-ky"}">${r ? "Đăng nhập" : "Đăng ký"}</a></p></div></div>`;
+      };
+      /* ===== Thông báo & Tin nhắn ===== */
+      P.back = '<path d="M15 18l-6-6 6-6"/>';
+      const N = [
+        {
+          id: 1,
+          t: "like",
+          u: "minhanh",
+          x: "đã thích bài viết của bạn",
+          a: "2 phút trước",
+          r: 0,
+        },
+        {
+          id: 2,
+          t: "cm",
+          u: "quangvu",
+          x: "đã bình luận: “Bài viết hay quá, cảm ơn bạn!”",
+          a: "15 phút trước",
+          r: 0,
+        },
+        {
+          id: 3,
+          t: "follow",
+          u: "thaotran",
+          x: "đã bắt đầu theo dõi bạn",
+          a: "1 giờ trước",
+          r: 0,
+        },
+        {
+          id: 4,
+          t: "share",
+          u: "hoanglong",
+          x: "đã chia sẻ bài viết của bạn",
+          a: "3 giờ trước",
+          r: 0,
+        },
+        {
+          id: 5,
+          t: "like",
+          u: "khanhlinh",
+          x: "đã thích bình luận của bạn",
+          a: "Hôm qua",
+          r: 1,
+        },
+        {
+          id: 6,
+          t: "follow",
+          u: "duyphong",
+          x: "đã bắt đầu theo dõi bạn",
+          a: "2 ngày trước",
+          r: 1,
+        },
+      ];
+      const ICN = { like: "heart", cm: "cm", follow: "user", share: "share" },
+        nUn = () => N.filter((n) => !n.r).length;
+      const nitem = (n, i) => {
+        const u = usr(n.u);
+        return `<div class="ni${n.r ? "" : " un"}" data-n="${n.id}" style="--d:${i}"><div class="wrap">${av(u, 46)}<span class="tb">${ic(ICN[n.t])}</span></div><div class="t"><p><b>${esc(u.n)}</b> ${n.x}</p><small>${n.a}</small></div>${n.t === "follow" ? fb(u) : ""}${n.r ? "" : '<i class="dot"></i>'}</div>`;
+      };
+      const noteV = () =>
+        `<div class="nh rv"><div><h2>Thông báo</h2><p>Theo dõi những tương tác mới nhất của mọi người với bạn trên MurMur.</p></div><button class="btn ghost sm" data-a="readall">Đọc tất cả</button></div><div class="ns rv"><div class="sc"><small>Tổng thông báo</small><b data-c="${N.length}">0</b></div><div class="sc"><small>Chưa đọc</small><b id="unr" data-c="${nUn()}">0</b></div></div><div class="tabs rv" id="nt"><button class="on" data-nt="0">Tất cả</button><button data-nt="1">Chưa đọc</button><u></u></div><div class="lh rv"><div><b>Hoạt động gần đây</b><small id="nc"></small></div>${ic("bell")}</div><div id="nl"></div>`;
+      function renderNotes() {
+        const l = S.nf ? N.filter((n) => !n.r) : N;
+        $("#nl").innerHTML = l.length
+          ? l.map(nitem).join("")
+          : `<div class="es"><div class="ebx">${ic("bell")}</div><h4>Chưa có thông báo nào</h4><p>Khi có người theo dõi, thích, bình luận hoặc chia sẻ bài viết của bạn, thông báo sẽ xuất hiện tại đây.</p><button class="btn ghost sm" data-go="tim-kiem">Khám phá mọi người</button></div>`;
+        $("#nc").textContent = `Hiển thị ${l.length} / ${N.length} thông báo`;
+      }
+      function nUpd() {
+        const e = $("#unr");
+        if (e) e.textContent = nUn();
+        badges();
+      }
+      function nTab(el) {
+        S.nf = +el.dataset.nt;
+        $$("#nt button").forEach((b) => b.classList.toggle("on", b === el));
+        $("#nt u").style.transform = `translateX(${S.nf * 100}%)`;
+        renderNotes();
+      }
+      function nRead(el) {
+        const n = N.find((x) => x.id === +el.dataset.n);
+        if (n.r) return;
+        n.r = 1;
+        el.classList.remove("un");
+        const d = $(".dot", el);
+        d && d.remove();
+        nUpd();
+      }
+      const GR = { n: "Nhóm Cà Phê Sáng", h: 0 };
+      const C = [
+        {
+          id: 1,
+          u: "minhanh",
+          on: 1,
+          un: 1,
+          m: [
+            {
+              me: 0,
+              t: "Chào bạn! Cuối tuần này đi cà phê không?",
+              a: "09:12",
+            },
+          ],
+        },
+        {
+          id: 2,
+          o: GR,
+          on: 0,
+          un: 0,
+          m: [
+            { me: 0, t: "Ai còn nhớ quán hôm trước không? ☕", a: "Hôm qua" },
+            { me: 1, t: "x", a: "Hôm qua", rc: 1 },
+          ],
+        },
+        {
+          id: 3,
+          u: "quangvu",
+          on: 0,
+          un: 0,
+          m: [{ me: 1, t: "Mình vừa gửi bản demo, bạn xem thử nhé!", a: "T6" }],
+        },
+      ];
+      const co = (c) => c.o || usr(c.u),
+        ts = () =>
+          new Date().toLocaleTimeString("vi-VN", {
+            hour: "2-digit",
+            minute: "2-digit",
+          }),
+        msc = () => {
+          const m = $("#ms");
+          if (m) m.scrollTop = m.scrollHeight;
+        };
+      const last = (c) => {
+        const m = c.m[c.m.length - 1];
+        return m
+          ? m.rc
+            ? "Tin nhắn đã bị thu hồi."
+            : (m.me ? "Bạn: " : "") + m.t
+          : "Bắt đầu trò chuyện";
+      };
+      const citem = (c, i) => {
+        const o = co(c);
+        return `<div class="ci2${c.id === S.cc ? " on" : ""}" data-chat="${c.id}" style="--d:${i}">${av(o, 46)}${c.on ? '<i class="od"></i>' : ""}<div class="t"><b>${esc(o.n)}</b><small>${esc(last(c))}</small></div><div class="rt"><small>${(c.m[c.m.length - 1] || { a: "" }).a}</small>${c.un ? `<span class="bd">${c.un}</span>` : ""}</div></div>`;
+      };
+      const bub = (m, i) =>
+        `<div class="bb${m.me ? " me" : ""}${m.rc ? " rc" : ""}"><span>${m.rc ? "Tin nhắn đã bị thu hồi." : esc(m.t)}</span>${m.me && !m.rc ? `<button class="rcb" data-a="recall" data-i="${i}">Thu hồi</button>` : ""}<small>${m.a}</small></div>`;
+      const cpHtml = () => {
+        const c = C.find((x) => x.id === S.cc);
+        if (!c)
+          return `<div class="emp">${ic("msg")}<span>Chọn một cuộc trò chuyện để bắt đầu</span></div>`;
+        const o = co(c);
+        return `<div class="cin in"><div class="cph"><button class="ic bk" data-a="back">${ic("back")}</button>${av(o, 40)}<div><b>${esc(o.n)}</b><small>${c.on ? "Đang hoạt động" : "Ngoại tuyến"}</small></div></div><div class="ms" id="ms">${c.m.map(bub).join("")}</div><div class="ty" id="ty"><i></i><i></i><i></i></div><div class="cf"><input id="mi" placeholder="Nhập tin nhắn..." autocomplete="off"><button class="btn sm" data-a="sendm">${ic("send")}</button></div></div>`;
+      };
+      const chatV = () => {
+        S.cc = null;
+        return `<div class="chat" id="chat"><section class="cl"><div class="ch"><div><h2>Tin nhắn</h2><small>Các cuộc trò chuyện của bạn</small></div><button class="btn sm" data-a="newchat">Tạo mới</button></div><div id="cls">${C.map(citem).join("")}</div></section><section class="cp" id="cp">${cpHtml()}</section></div>`;
+      };
+      function badges() {
+        const a = nUn(),
+          b = C.reduce((s, c) => s + c.un, 0);
+        $$('[data-bd="n"]').forEach((e) => (e.textContent = a || ""));
+        $$('[data-bd="m"]').forEach((e) => (e.textContent = b || ""));
+      }
+      function upd(c) {
+        const e = $(`.ci2[data-chat="${c.id}"]`);
+        if (!e) return;
+        const t = document.createElement("div");
+        t.innerHTML = citem(c, 0);
+        const n = t.firstChild;
+        n.style.animation = "none";
+        e.replaceWith(n);
+      }
+      function addB(c) {
+        const m = $("#ms");
+        if (m) {
+          const i = c.m.length - 1;
+          m.insertAdjacentHTML("beforeend", bub(c.m[i], i));
+          msc();
+        }
+        upd(c);
+      }
+      function chatOpen(id) {
+        S.cc = id;
+        const c = C.find((x) => x.id === id);
+        c.un = 0;
+        $$(".ci2").forEach((e) => {
+          const on = +e.dataset.chat === id;
+          e.classList.toggle("on", on);
+          if (on) {
+            const b = $(".bd", e);
+            b && b.remove();
+          }
+        });
+        $("#cp").innerHTML = cpHtml();
+        $("#chat").classList.add("open");
+        msc();
+        badges();
+        if (matchMedia("(min-width:640px)").matches) $("#mi").focus();
+      }
+      function ncStart(el) {
+        const u = el.dataset.nc;
+        el.closest(".mk").close();
+        let c = C.find((x) => x.u === u);
+        if (!c) {
+          c = { id: Date.now(), u, on: 1, un: 0, m: [] };
+          C.unshift(c);
+          $("#cls").innerHTML = C.map(citem).join("");
+        }
+        chatOpen(c.id);
+      }
+      const RP = [
+        "Nghe hay đó! 😄",
+        "Để mình xem rồi báo lại nhé.",
+        "Ok bạn, hẹn gặp sớm!",
+        "Haha đúng rồi 😂",
+        "Cảm ơn bạn nhiều nhé!",
+      ];
+      const AX = {
+        readall() {
+          N.forEach((n) => (n.r = 1));
+          renderNotes();
+          nUpd();
+        },
+        newchat() {
+          modal(
+            `<h3>Cuộc trò chuyện mới<button class="ic" data-close>${ic("x")}</button></h3>${US.slice(
+              1,
+            )
+              .map(
+                (u, i) =>
+                  `<div class="uc" data-nc="${u.u}" style="--d:${i}">${av(u, 44)}<div class="t"><b>${esc(u.n)}</b><small>@${u.u}</small></div></div>`,
+              )
+              .join("")}`,
+          );
+        },
+        back() {
+          S.cc = null;
+          $("#chat").classList.remove("open");
+          $$(".ci2").forEach((e) => e.classList.remove("on"));
+        },
+        sendm() {
+          const i = $("#mi");
+          if (!i || !i.value.trim()) return;
+          const c = C.find((x) => x.id === S.cc);
+          c.m.push({ me: 1, t: i.value.trim(), a: ts() });
+          i.value = "";
+          addB(c);
+          setTimeout(() => {
+            const y = $("#ty");
+            if (c.id === S.cc && y) {
+              y.classList.add("on");
+              msc();
+            }
+          }, 350);
+          setTimeout(() => {
+            const y = $("#ty");
+            y && y.classList.remove("on");
+            c.m.push({
+              me: 0,
+              t: RP[(Math.random() * RP.length) | 0],
+              a: ts(),
+            });
+            if (c.id === S.cc) addB(c);
+            else {
+              c.un++;
+              upd(c);
+            }
+            badges();
+          }, 1900);
+        },
+        recall(el) {
+          const c = C.find((x) => x.id === S.cc),
+            i = +el.dataset.i;
+          c.m[i].rc = 1;
+          el.closest(".bb").outerHTML = bub(c.m[i], i);
+          upd(c);
+        },
+      };
+      /* Con trỏ Animate UI: mũi tên dính con trỏ + nhãn bám theo bằng spring */
+      (function () {
+        if (!matchMedia("(pointer:fine)").matches) return;
+        const rm = matchMedia("(prefers-reduced-motion:reduce)").matches,
+          c = document.createElement("div"),
+          f = document.createElement("div");
+        c.className = "cur";
+        c.innerHTML =
+          '<i><svg viewBox="0 0 40 40" aria-hidden="true"><path fill="currentColor" d="M1.8 4.4 7 36.2c.3 1.8 2.6 2.3 3.6.8l3.9-5.7c1.7-2.5 4.5-4.1 7.5-4.3l6.9-.5c1.8-.1 2.5-2.4 1.1-3.5L5 2.5c-1.4-1.1-3.5 0-3.3 1.9Z"/></svg></i>';
+        f.className = "cf2";
+        f.innerHTML = "<i>MurMur</i>";
+        document.body.append(c, f);
+        let tx = 0,
+          ty = 0,
+          fx = 0,
+          fy = 0,
+          vx = 0,
+          vy = 0,
+          lt = performance.now();
+        const on = (v) => {
+          c.classList.toggle("on", v);
+          f.classList.toggle("on", v);
+          document.documentElement.classList.toggle("hc", v);
+        };
+        addEventListener("pointermove", (e) => {
+          if (e.pointerType !== "mouse") return;
+          c.style.transform = `translate3d(${e.clientX}px,${e.clientY}px,0)`;
+          tx = e.clientX + 16;
+          ty = e.clientY + 20;
+          on(1);
+        });
+        document.documentElement.addEventListener("mouseleave", () => on(0));
+        addEventListener("blur", () => on(0));
+        (function k(t) {
+          const d = Math.min(0.033, (t - lt) / 1000);
+          lt = t;
+          if (rm) {
+            fx = tx;
+            fy = ty;
+          } else {
+            vx += (-500 * (fx - tx) - 50 * vx) * d;
+            vy += (-500 * (fy - ty) - 50 * vy) * d;
+            fx += vx * d;
+            fy += vy * d;
+          }
+          f.style.transform = `translate3d(${fx}px,${fy}px,0)`;
+          requestAnimationFrame(k);
+        })(lt);
+      })();
+      /* router */
+      let cur = "",
+        busy = 0;
+      function go(v) {
+        if (location.hash.slice(1) !== v) location.hash = v;
+        else route();
+      }
+      async function route() {
+        let v = location.hash.slice(1) || "dang-nhap";
+        if (busy) return;
+        if (!S.log && !/^dang-(nhap|ky)$/.test(v)) v = "dang-nhap";
+        if (S.log && /^dang-/.test(v)) v = "bang-tin";
+        if (!V[v] && !/^dang-/.test(v)) v = "bang-tin";
+        if (location.hash.slice(1) !== v) {
+          history.replaceState(null, "", "#" + v);
+        }
+        busy = 1;
+        const root = $("#root"),
+          isAuth = /^dang-/.test(v),
+          was = cur && /^dang-/.test(cur);
+        const old = isAuth ? $("#auth > .ac") : $("#view");
+        if (cur && old && isAuth === !!was) {
+          old.classList.remove("in");
+          old.classList.add("out");
+          await new Promise((r) => setTimeout(r, 230));
+        } else if (cur && root.firstElementChild) {
+          root.firstElementChild.style.cssText =
+            "transition:opacity .25s;opacity:0";
+          await new Promise((r) => setTimeout(r, 260));
+        }
+        if (isAuth) {
+          root.innerHTML = authV(v);
+        } else {
+          if (!$("#app")) {
+            root.innerHTML = shell();
+          }
+          const w = $("#view");
+          w.className = "in" + (v === "tin-nhan" ? " flush" : "");
+          w.innerHTML = V[v]();
+          scrollTo({ top: 0 });
+          $$("[data-go]").forEach((a) => {
+            const on = a.dataset.go === v && (!a.dataset.me || S.pu === ME.u);
+            a.classList.toggle("on", on);
+          });
+          $$("[data-c]", w).forEach((e) => count(e, +e.dataset.c));
+          reveal(w);
+          badges();
+          if (v === "thong-bao") {
+            S.nf = 0;
+            renderNotes();
+          }
+        }
+        cur = v;
+        busy = 0;
+        if (!isAuth && v !== "ho-so") S.pu = ME.u;
+      }
+      addEventListener("hashchange", route);
+      /* modal */
+      function modal(h) {
+        const m = document.createElement("div");
+        m.className = "mk";
+        m.innerHTML = `<div class="md">${h}</div>`;
+        m.onclick = (e) => {
+          if (e.target === m || e.target.closest("[data-close]")) close();
+        };
+        document.body.appendChild(m);
+        function close() {
+          m.classList.add("out");
+          setTimeout(() => m.remove(), 260);
+        }
+        m.close = close;
+        return m;
+      }
+      function newPost() {
+        const m = modal(
+            `<h3>Tạo bài viết<button class="ic" data-close>${ic("x")}</button></h3><textarea maxlength="500" placeholder="Bạn đang nghĩ gì?"></textarea><div class="mf"><span id="ct">0/500</span><button class="btn sm" id="pb" disabled>Đăng bài</button></div>`,
+          ),
+          t = $("textarea", m);
+        t.focus();
+        t.oninput = () => {
+          $("#ct", m).textContent = t.value.length + "/500";
+          $("#pb", m).disabled = !t.value.trim();
+        };
+        $("#pb", m).onclick = () => {
+          PS.unshift({
+            id: Date.now(),
+            u: S.log.u,
+            t: t.value.trim(),
+            l: 0,
+            co: [],
+            a: "Vừa xong",
+            nw: 1,
+          });
+          m.close();
+          toast("Đã đăng bài viết ✨");
+          if (cur === "bang-tin") {
+            $("#feed").insertAdjacentHTML("afterbegin", post(PS[0]));
+            const n = $("#feed .post");
+            n.classList.add("show");
+            PS[0].nw = 0;
+          } else go("bang-tin");
+        };
+      }
+      /* events */
+      document.addEventListener("click", (e) => {
+        const t = e.target;
+        let el;
+        if ((el = t.closest("[data-go]"))) {
+          S.pu = ME.u;
+          return go(el.dataset.go);
+        }
+        if ((el = t.closest("[data-u]"))) {
+          S.pu = el.dataset.u;
+          return go("ho-so");
+        }
+        if ((el = t.closest("[data-f]"))) {
+          const u = el.dataset.f,
+            x = S.fol.has(u);
+          x ? S.fol.delete(u) : S.fol.add(u);
+          el.className = "btn sm" + (x ? "" : " ghost");
+          el.textContent = x ? "Theo dõi" : "Đang theo dõi";
+          toast(x ? "Đã bỏ theo dõi" : "Đã theo dõi @" + u);
+          return;
+        }
+        if ((el = t.closest("[data-t]"))) {
+          const u = usr(S.pu),
+            i = +el.dataset.t,
+            bx = $("#pp");
+          $$(".tabs button").forEach((b) => b.classList.toggle("on", b === el));
+          $(".tabs u").style.transform = `translateX(${i * 100}%)`;
+          bx.style.cssText =
+            "transition:.2s;opacity:0;transform:translateY(10px)";
+          setTimeout(() => {
+            bx.innerHTML = tabHtml(u, i);
+            $$(".rv", bx).forEach((n) => n.classList.add("show"));
+            bx.style.cssText = "transition:.45s var(--ease);opacity:1";
+          }, 200);
+          return;
+        }
+        if ((el = t.closest("[data-chat]"))) return chatOpen(+el.dataset.chat);
+        if ((el = t.closest("[data-nc]"))) return ncStart(el);
+        if ((el = t.closest("[data-nt]"))) return nTab(el);
+        if ((el = t.closest("[data-n]"))) return nRead(el);
+        if ((el = t.closest("[data-a]"))) {
+          const a = el.dataset.a,
+            p = el.closest(".post");
+          if (a === "new") return newPost();
+          if (a === "theme") return theme();
+          if (AX[a]) return AX[a](el);
+          if (a === "out") {
+            S.log = 0;
+            toast("Đã đăng xuất");
+            cur = "x";
+            return go("dang-nhap");
+          }
+          if (a === "edit") return toast("Tính năng chỉnh sửa hồ sơ sẽ có sau");
+          if (a === "auth") return auth();
+          if (a === "like") {
+            const id = +p.dataset.id,
+              o = PS.find((x) => x.id === id),
+              on = S.liked.has(id);
+            on ? S.liked.delete(id) : S.liked.add(id);
+            el.classList.toggle("on", !on);
+            el.lastChild.textContent = o.l + (on ? 0 : 1);
+            if (!on) {
+              const r = el.getBoundingClientRect();
+              burst(r.left + 16, r.top + 14);
+            }
+            return;
+          }
+          if (a === "cm") {
+            p.querySelector(".cm").classList.toggle("open");
+            return;
+          }
+          if (a === "sh") {
+            navigator.clipboard &&
+              navigator.clipboard.writeText(location.href).catch(() => {});
+            return toast("Đã sao chép liên kết bài viết");
+          }
+          if (a === "send") {
+            const i = $("input", p),
+              v = i.value.trim();
+            if (!v) return;
+            const o = PS.find((x) => x.id === +p.dataset.id);
+            o.co.push([S.log.u, v]);
+            i.closest(".ci").insertAdjacentHTML(
+              "beforebegin",
+              cmt([S.log.u, v]),
+            );
+            i.value = "";
+            el = p.querySelector("[data-a=cm] span");
+            el.textContent = o.co.length;
+          }
+        }
+      });
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && e.target.closest(".ci"))
+          $("[data-a=send]", e.target.closest(".ci")).click();
+        else if (e.key === "Enter" && e.target.closest("#fm"))
+          $("[data-a=auth]").click();
+        else if (e.key === "Enter" && e.target.id === "mi") AX.sendm();
+        else if (e.key === "Escape")
+          $$(".mk").forEach((m) => m.close && m.close());
+      });
+      document.addEventListener("input", (e) => {
+        if (e.target.id !== "q") return;
+        const k = e.target.value.trim().toLowerCase(),
+          l = US.slice(1).filter((u) => (u.n + u.u).toLowerCase().includes(k)),
+          r = $("#res");
+        r.innerHTML = l.length
+          ? l.map(ucard).join("")
+          : `<div class="empty">Không tìm thấy người dùng nào.</div>`;
+      });
+      function auth() {
+        const em = $("#em").value.trim(),
+          pw = $("#mk").value,
+          hn = $("#hn"),
+          er = $("#er");
+        let m = "";
+        if (hn && hn.value.trim().length < 2) m = "Vui lòng nhập họ và tên.";
+        else if (!/^\S+@\S+\.\S+$/.test(em)) m = "Email chưa hợp lệ.";
+        else if (pw.length < 6) m = "Mật khẩu cần ít nhất 6 ký tự.";
+        if (m) {
+          er.textContent = m;
+          const c = $(".ac");
+          c.classList.remove("shake");
+          void c.offsetWidth;
+          c.classList.add("shake");
+          return;
+        }
+        if (hn) ME.n = hn.value.trim();
+        else if (ME.n === "Bạn") ME.n = em.split("@")[0];
+        ME.u =
+          em
+            .split("@")[0]
+            .toLowerCase()
+            .replace(/[^a-z0-9]/g, "") || "ban";
+        S.pu = ME.u;
+        S.log = ME;
+        toast("Chào mừng đến với MurMur 👋");
+        go("bang-tin");
+      }
+      route();
+    </script>
+  </body>
+</html>
