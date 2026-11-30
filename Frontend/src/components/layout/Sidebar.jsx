@@ -14,8 +14,6 @@ import {
 
 import Avatar from "../common/Avatar";
 
-import { useSoThongBaoChuaDoc } from "../../hooks/useSoThongBaoChuaDoc";
-
 const DUONG_CONG = [0.22, 1, 0.36, 1];
 
 const nhomMuc = {
@@ -96,9 +94,13 @@ function MucDieuHuong({ to, icon: Icon, nhan, soLuong = 0 }) {
   );
 }
 
-function Sidebar({ nguoiDung, onTaoBaiViet, onDangXuat }) {
-  const soThongBaoChuaDoc = useSoThongBaoChuaDoc();
-
+// soThongBaoChuaDoc do AppLayout cấp (dùng chung với thanh điều hướng mobile).
+function Sidebar({
+  nguoiDung,
+  soThongBaoChuaDoc = 0,
+  onTaoBaiViet,
+  onDangXuat,
+}) {
   return (
     <div className="flex h-full flex-col">
       {/* Logo */}

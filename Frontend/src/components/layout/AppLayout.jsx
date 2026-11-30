@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef } from "react";
-import { Link, NavLink, useLocation, useNavigate, useOutlet } from "react-router-dom";
+import {
+  Link,
+  NavLink,
+  useLocation,
+  useNavigate,
+  useOutlet,
+} from "react-router-dom";
 
 import { AnimatePresence, motion } from "motion/react";
 
@@ -7,12 +13,15 @@ import {
   Home,
   Search,
   Plus,
+  Bell,
   LogOut,
   MessageCircle,
   UserRound,
 } from "lucide-react";
 
 import { useAuth } from "../../contexts/AuthContext";
+
+import { useSoThongBaoChuaDoc } from "../../hooks/useSoThongBaoChuaDoc";
 
 import Sidebar from "./Sidebar";
 
@@ -32,12 +41,13 @@ const the = {
 };
 
 // Mục điều hướng ở thanh dưới (mobile), có thanh chỉ báo trượt giữa các mục.
-function MucDieuHuongDuoi({ to, icon: Icon, nhan }) {
+// soLuong > 0 thì hiện huy hiệu số trên biểu tượng.
+function MucDieuHuongDuoi({ to, icon: Icon, nhan, soLuong = 0 }) {
   return (
     <NavLink
       to={to}
       className={({ isActive }) =>
-        `relative flex flex-col items-center gap-1 px-3 py-1 transition-colors ${
+        `relative flex min-w-0 flex-1 flex-col items-center gap-1 py-1 transition-colors ${
           isActive ? "text-black" : "text-neutral-500"
         }`
       }
@@ -52,8 +62,23 @@ function MucDieuHuongDuoi({ to, icon: Icon, nhan }) {
             />
           )}
 
-          <motion.span whileTap={{ scale: 0.8 }}>
+          <motion.span whileTap={{ scale: 0.8 }} className="relative">
             <Icon size={22} />
+
+            <AnimatePresence>
+              {soLuong > 0 && (
+                <motion.span
+                  key="huy-hieu"
+                  initial={{ scale: 0 }}
+                  animate={{ scale: 1 }}
+                  exit={{ scale: 0 }}
+                  transition={{ type: "spring", stiffness: 500, damping: 18 }}
+                  className="absolute -right-2.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-black px-1 text-[9px] font-bold text-white"
+                >
+                  {soLuong > 99 ? "99+" : soLuong}
+                </motion.span>
+              )}
+            </AnimatePresence>
           </motion.span>
 
           <span className="text-[10px] font-semibold">{nhan}</span>
@@ -68,6 +93,9 @@ function AppLayout() {
 
   const navigate = useNavigate();
   const { pathname } = useLocation();
+
+  // Gọi một lần ở đây rồi truyền cho Sidebar (desktop) và thanh dưới (mobile).
+  const soThongBaoChuaDoc = useSoThongBaoChuaDoc();
 
   // ------------------------------------------------------------
   // Trang con (ví dụ Bảng tin) đăng ký hàm mở modal "Tạo bài viết".
@@ -140,6 +168,7 @@ function AppLayout() {
         >
           <Sidebar
             nguoiDung={nguoiDung}
+            soThongBaoChuaDoc={soThongBaoChuaDoc}
             onTaoBaiViet={xuLyTaoBaiViet}
             onDangXuat={xuLyDangXuat}
           />
@@ -168,6 +197,17 @@ function AppLayout() {
               >
                 <Plus size={16} />
                 Viết bài
+              </motion.button>
+
+              <motion.button
+                type="button"
+                onClick={xuLyDangXuat}
+                whileTap={{ scale: 0.9 }}
+                aria-label="Đăng xuất"
+                title="Đăng xuất"
+                className="flex h-9 w-9 items-center justify-center rounded-full text-neutral-500 transition hover:bg-neutral-100 hover:text-black lg:hidden"
+              >
+                <LogOut size={18} />
               </motion.button>
 
               <motion.div
@@ -312,7 +352,7 @@ function AppLayout() {
 
       {/* Mobile Bottom Navigation */}
       <motion.nav
-        className="fixed bottom-0 left-0 right-0 z-40 flex items-center justify-around border-t border-neutral-200 bg-white/95 px-2 py-3 backdrop-blur-lg lg:hidden"
+        className="fixed bottom-0 left-0 right-0 z-40 flex items-center border-t border-neutral-200 bg-white/95 px-1 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur-lg lg:hidden"
         initial={{ y: "100%" }}
         animate={{ y: 0 }}
         transition={{ duration: 0.7, ease: DUONG_CONG }}
@@ -325,23 +365,22 @@ function AppLayout() {
           type="button"
           onClick={xuLyTaoBaiViet}
           whileTap={{ scale: 0.88, rotate: 90 }}
-          className="flex h-11 w-11 items-center justify-center rounded-2xl bg-black text-white"
+          className="mx-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-black text-white"
           aria-label="Tạo bài viết"
         >
           <Plus size={23} />
         </motion.button>
 
+        <MucDieuHuongDuoi
+          to="/thong-bao"
+          icon={Bell}
+          nhan="Thông báo"
+          soLuong={soThongBaoChuaDoc}
+        />
+
+        <MucDieuHuongDuoi to="/tin-nhan" icon={MessageCircle} nhan="Tin nhắn" />
+
         <MucDieuHuongDuoi to={duongDanHoSo} icon={UserRound} nhan="Cá nhân" />
-
-        <button
-          type="button"
-          onClick={xuLyDangXuat}
-          className="flex flex-col items-center gap-1 px-3 py-1 text-neutral-500"
-        >
-          <LogOut size={22} />
-
-          <span className="text-[10px] font-semibold">Thoát</span>
-        </button>
       </motion.nav>
     </div>
   );
