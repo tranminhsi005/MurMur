@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   AnimatePresence,
   animate,
@@ -15,6 +15,7 @@ import {
   LoaderCircle,
   MessageCircle,
   Share2,
+  Smile,
   UserPlus,
   X,
 } from "lucide-react";
@@ -27,6 +28,7 @@ import {
 } from "../api/thongBaoApi";
 import { useHub } from "../hooks/useHub";
 import { thoiGianTuongDoi } from "../utils/thoiGian";
+import { cungMa } from "../utils/camXuc";
 import Avatar from "../components/common/Avatar";
 import AlertBanner from "../components/common/AlertBanner";
 import EmptyState from "../components/common/EmptyState";
@@ -40,6 +42,7 @@ const BIEU_TUONG_LOAI = {
   thich_bai_viet: Heart,
   binh_luan_bai_viet: MessageCircle,
   tra_loi_binh_luan: MessageCircle,
+  cam_xuc_binh_luan: Smile,
   chia_se_bai_viet: Share2,
 };
 
@@ -93,7 +96,7 @@ function ThongBaoSkeleton() {
   );
 }
 
-function ThongBaoItem({ thongBao, onDoc, onXoa }) {
+function ThongBaoItem({ thongBao, onMo, onXoa }) {
   const BieuTuong = BIEU_TUONG_LOAI[thongBao.loaiThongBao] || Bell;
 
   return (
@@ -104,9 +107,7 @@ function ThongBaoItem({ thongBao, onDoc, onXoa }) {
       exit={{ opacity: 0, x: 32, transition: { duration: 0.2 } }}
       transition={{ duration: 0.4, ease: DUONG_CONG }}
       onClick={function () {
-        if (!thongBao.daDoc) {
-          onDoc(thongBao);
-        }
+        onMo(thongBao);
       }}
       className={`group flex cursor-pointer items-center gap-3.5 border-b border-border-subtle px-4 py-4 transition-colors sm:px-5 ${
         thongBao.daDoc
@@ -173,6 +174,7 @@ function ThongBaoItem({ thongBao, onDoc, onXoa }) {
 }
 
 function ThongBao() {
+  const navigate = useNavigate();
   const [tab, setTab] = useState("tat-ca");
   const [danhSach, setDanhSach] = useState([]);
   const [trangHienTai, setTrangHienTai] = useState(1);
@@ -246,7 +248,9 @@ function ThongBao() {
       }
 
       setDanhSach(function (cu) {
-        if (cu.some((x) => x.maThongBao === thongBaoMoi.maThongBao)) {
+        if (
+          cu.some((x) => cungMa(x.maThongBao, thongBaoMoi.maThongBao))
+        ) {
           return cu;
         }
 
@@ -255,6 +259,47 @@ function ThongBao() {
 
       setTongTab((n) => n + 1);
       setTongTatCa((n) => n + 1);
+    },
+
+    NotificationRead: function (duLieu) {
+      const maThongBao = duLieu?.maThongBao ?? duLieu?.MaThongBao;
+      if (!maThongBao) {
+        return;
+      }
+
+      if (tab === "chua-doc") {
+        setDanhSach((cu) =>
+          cu.filter((x) => !cungMa(x.maThongBao, maThongBao)),
+        );
+        setTongTab((n) => Math.max(0, n - 1));
+      } else {
+        setDanhSach((cu) =>
+          cu.map((x) =>
+            cungMa(x.maThongBao, maThongBao) ? { ...x, daDoc: true } : x,
+          ),
+        );
+      }
+    },
+
+    AllNotificationsRead: function () {
+      setSoChuaDoc(0);
+      if (tab === "chua-doc") {
+        setDanhSach([]);
+        setTongTab(0);
+      } else {
+        setDanhSach((cu) => cu.map((x) => ({ ...x, daDoc: true })));
+      }
+    },
+
+    NotificationDeleted: function (duLieu) {
+      const maThongBao = duLieu?.maThongBao ?? duLieu?.MaThongBao;
+      if (!maThongBao) {
+        return;
+      }
+
+      setDanhSach((cu) => cu.filter((x) => !cungMa(x.maThongBao, maThongBao)));
+      setTongTab((n) => Math.max(0, n - 1));
+      setTongTatCa((n) => Math.max(0, n - 1));
     },
 
     UnreadNotificationCountChanged: function (duLieu) {
@@ -315,6 +360,24 @@ function ThongBao() {
     } catch (error) {
       setThongBaoLoi(layThongBaoLoi(error));
       setLanTaiLai((n) => n + 1);
+    }
+  }
+
+  function xuLyMoThongBao(thongBao) {
+    if (!thongBao.daDoc) {
+      xuLyDoc(thongBao);
+    }
+
+    if (thongBao.loaiThongBao === "theo_doi" && thongBao.tenNguoiThucHien) {
+      navigate(`/ho-so/${encodeURIComponent(thongBao.tenNguoiThucHien)}`);
+      return;
+    }
+
+    if (thongBao.maBaiViet) {
+      const thamSo = thongBao.maBinhLuan
+        ? `?binhLuan=${encodeURIComponent(thongBao.maBinhLuan)}`
+        : "";
+      navigate(`/bai-viet/${thongBao.maBaiViet}${thamSo}`);
     }
   }
 
@@ -526,7 +589,7 @@ function ThongBao() {
                 <ThongBaoItem
                   key={thongBao.maThongBao}
                   thongBao={thongBao}
-                  onDoc={xuLyDoc}
+                  onMo={xuLyMoThongBao}
                   onXoa={xuLyXoa}
                 />
               );

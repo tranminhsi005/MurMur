@@ -1,4 +1,4 @@
-﻿
+
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Logging;
@@ -18,6 +18,7 @@ public class DichVuCuocTroChuyen : IDichVuCuocTroChuyen
     private readonly AppDbContext _coSoDuLieu;
     private readonly IDichVuLuuTru _dichVuLuuTru;
     private readonly IHubContext<ChatHub> _hubContext;
+    private readonly IQuanLyKetNoiSignalR _quanLyKetNoi;
     private readonly ILogger<DichVuCuocTroChuyen> _logger;
 
     private const int SoThanhVienToiDa = 50;
@@ -27,11 +28,13 @@ public class DichVuCuocTroChuyen : IDichVuCuocTroChuyen
         AppDbContext coSoDuLieu,
         IDichVuLuuTru dichVuLuuTru,
         IHubContext<ChatHub> hubContext,
+        IQuanLyKetNoiSignalR quanLyKetNoi,
         ILogger<DichVuCuocTroChuyen> logger)
     {
         _coSoDuLieu = coSoDuLieu;
         _dichVuLuuTru = dichVuLuuTru;
         _hubContext = hubContext;
+        _quanLyKetNoi = quanLyKetNoi;
         _logger = logger;
     }
 
@@ -171,6 +174,12 @@ public class DichVuCuocTroChuyen : IDichVuCuocTroChuyen
 
             throw;
         }
+
+        await DongBoNhomSignalRAsync(
+            maCuocTroChuyen,
+            new[] { maNguoiDungThuNhat, maNguoiDungThuHai },
+            true,
+            huyBo);
 
         await PhatSuKienChoThanhVienAsync(
             maCuocTroChuyen,
@@ -322,6 +331,12 @@ public class DichVuCuocTroChuyen : IDichVuCuocTroChuyen
                 StatusCodes.Status409Conflict,
                 "Không thể tạo nhóm. Vui lòng kiểm tra lại thành viên và giới hạn nhóm.");
         }
+
+        await DongBoNhomSignalRAsync(
+            maCuocTroChuyen,
+            danhSachMaNguoiDung.Append(maNguoiDung),
+            true,
+            huyBo);
 
         await PhatSuKienChoThanhVienAsync(
             maCuocTroChuyen,
@@ -541,6 +556,12 @@ public class DichVuCuocTroChuyen : IDichVuCuocTroChuyen
                 "Không thể thêm thành viên. Nhóm chỉ được có tối đa 50 thành viên.");
         }
 
+        await DongBoNhomSignalRAsync(
+            maCuocTroChuyen,
+            danhSachMaNguoiDungMoi,
+            true,
+            huyBo);
+
         await PhatSuKienChoThanhVienAsync(
             maCuocTroChuyen,
             "MemberAdded",
@@ -620,6 +641,12 @@ public class DichVuCuocTroChuyen : IDichVuCuocTroChuyen
         cuocTroChuyen.NgayCapNhat = DateTime.UtcNow;
 
         await _coSoDuLieu.SaveChangesAsync(huyBo);
+
+        await DongBoNhomSignalRAsync(
+            maCuocTroChuyen,
+            new[] { maNguoiDungBiXoa },
+            false,
+            huyBo);
 
         var duLieuSuKien = new
         {
@@ -704,6 +731,12 @@ public class DichVuCuocTroChuyen : IDichVuCuocTroChuyen
         cuocTroChuyen.NgayCapNhat = DateTime.UtcNow;
 
         await _coSoDuLieu.SaveChangesAsync(huyBo);
+
+        await DongBoNhomSignalRAsync(
+            maCuocTroChuyen,
+            new[] { maNguoiDung },
+            false,
+            huyBo);
 
         var duLieuSuKien = new
         {
@@ -803,8 +836,7 @@ public class DichVuCuocTroChuyen : IDichVuCuocTroChuyen
                 MaNguoiDung = maNguoiDung,
                 ThoiDiemDocDen = thanhVien.ThoiDiemDocDen
             },
-            huyBo,
-            maNguoiDung);
+            huyBo);
     }
 
     // =====================================================
@@ -986,7 +1018,11 @@ public class DichVuCuocTroChuyen : IDichVuCuocTroChuyen
                     x.NguoiDung.DuongDanAnhDaiDien),
                 VaiTro = x.VaiTro,
                 NgayThamGia = x.NgayThamGia,
-                LaThanhVien = x.ThoiDiemRoi == null
+                ThoiDiemDocDen = x.ThoiDiemDocDen,
+                LaThanhVien = x.ThoiDiemRoi == null,
+                DangTrucTuyen = _quanLyKetNoi
+                    .LayDanhSachKetNoi(x.MaNguoiDung)
+                    .Count > 0
             })
             .ToList();
 
@@ -1109,6 +1145,53 @@ public class DichVuCuocTroChuyen : IDichVuCuocTroChuyen
                 "Khong the phat su kien SignalR {TenSuKien} den nguoi dung {MaNguoiDung}.",
                 tenSuKien,
                 maNguoiDung);
+        }
+    }
+
+    private async Task DongBoNhomSignalRAsync(
+        Guid maCuocTroChuyen,
+        IEnumerable<Guid> danhSachMaNguoiDung,
+        bool laThem,
+        CancellationToken huyBo)
+    {
+        var tenNhom = TenNhomSignalR.TaoNhomCuocTroChuyen(maCuocTroChuyen);
+
+        foreach (var maNguoiDung in danhSachMaNguoiDung.Distinct())
+        {
+            var danhSachKetNoi = _quanLyKetNoi.LayDanhSachKetNoi(maNguoiDung);
+
+            foreach (var connectionId in danhSachKetNoi)
+            {
+                try
+                {
+                    if (laThem)
+                    {
+                        await _hubContext.Groups.AddToGroupAsync(
+                            connectionId,
+                            tenNhom,
+                            huyBo);
+                    }
+                    else
+                    {
+                        await _hubContext.Groups.RemoveFromGroupAsync(
+                            connectionId,
+                            tenNhom,
+                            huyBo);
+                    }
+                }
+                catch (OperationCanceledException) when (huyBo.IsCancellationRequested)
+                {
+                    return;
+                }
+                catch (Exception loi)
+                {
+                    _logger.LogWarning(
+                        loi,
+                        "Không thể đồng bộ nhóm SignalR {TenNhom} cho kết nối {ConnectionId}.",
+                        tenNhom,
+                        connectionId);
+                }
+            }
         }
     }
 

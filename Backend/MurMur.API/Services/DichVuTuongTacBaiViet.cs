@@ -1,5 +1,6 @@
-﻿using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using MurMur.API.Data;
 using MurMur.API.DTOs.BaiViet;
 using MurMur.API.DTOs.BinhLuan;
@@ -15,15 +16,21 @@ public class DichVuTuongTacBaiViet : IDichVuTuongTacBaiViet
 {
     private readonly AppDbContext _coSoDuLieu;
     private readonly IDichVuLuuTru _dichVuLuuTru;
+    private readonly IDichVuThongBao _dichVuThongBao;
+    private readonly ILogger<DichVuTuongTacBaiViet> _logger;
 
     private const int KichThuocTrangToiDa = 30;
 
     public DichVuTuongTacBaiViet(
         AppDbContext coSoDuLieu,
-        IDichVuLuuTru dichVuLuuTru)
+        IDichVuLuuTru dichVuLuuTru,
+        IDichVuThongBao dichVuThongBao,
+        ILogger<DichVuTuongTacBaiViet> logger)
     {
         _coSoDuLieu = coSoDuLieu;
         _dichVuLuuTru = dichVuLuuTru;
+        _dichVuThongBao = dichVuThongBao;
+        _logger = logger;
     }
 
     // =====================================================
@@ -38,7 +45,7 @@ public class DichVuTuongTacBaiViet : IDichVuTuongTacBaiViet
     {
         await KiemTraNguoiDungAsync(maNguoiDung, huyBo);
 
-        await KiemTraBaiVietAsync(maBaiViet, huyBo);
+        var maChuBaiViet = await KiemTraBaiVietAsync(maBaiViet, huyBo);
 
         var noiDung = duLieu.NoiDung.Trim();
 
@@ -48,6 +55,8 @@ public class DichVuTuongTacBaiViet : IDichVuTuongTacBaiViet
                 StatusCodes.Status400BadRequest,
                 "Nội dung bình luận phải có từ 1 đến 1000 ký tự.");
         }
+
+        Guid? maChuBinhLuanCha = null;
 
         // Nếu là câu trả lời, kiểm tra bình luận cha.
         if (duLieu.MaBinhLuanCha.HasValue)
@@ -67,6 +76,8 @@ public class DichVuTuongTacBaiViet : IDichVuTuongTacBaiViet
                     StatusCodes.Status400BadRequest,
                     "Bình luận trả lời không hợp lệ hoặc không còn tồn tại.");
             }
+
+            maChuBinhLuanCha = binhLuanCha.MaNguoiDung;
         }
 
         var thoiGianHienTai = DateTime.UtcNow;
@@ -88,10 +99,46 @@ public class DichVuTuongTacBaiViet : IDichVuTuongTacBaiViet
 
         await _coSoDuLieu.SaveChangesAsync(huyBo);
 
+        if (maChuBinhLuanCha.HasValue)
+        {
+            await ThuTaoThongBaoAnToanAsync(
+                maChuBinhLuanCha.Value,
+                maNguoiDung,
+                "tra_loi_binh_luan",
+                maBaiViet,
+                binhLuan.MaBinhLuan,
+                null,
+                huyBo);
+
+            if (maChuBaiViet != maChuBinhLuanCha.Value)
+            {
+                await ThuTaoThongBaoAnToanAsync(
+                    maChuBaiViet,
+                    maNguoiDung,
+                    "binh_luan_bai_viet",
+                    maBaiViet,
+                    binhLuan.MaBinhLuan,
+                    null,
+                    huyBo);
+            }
+        }
+        else
+        {
+            await ThuTaoThongBaoAnToanAsync(
+                maChuBaiViet,
+                maNguoiDung,
+                "binh_luan_bai_viet",
+                maBaiViet,
+                binhLuan.MaBinhLuan,
+                null,
+                huyBo);
+        }
+
         // Đọc lại kèm thông tin người bình luận.
         var binhLuanDaLuu = await _coSoDuLieu.BinhLuans
             .AsNoTracking()
             .Include(x => x.NguoiDung)
+            .Include(x => x.CamXucBinhLuans)
             .SingleAsync(
                 x => x.MaBinhLuan == binhLuan.MaBinhLuan,
                 huyBo);
@@ -103,7 +150,8 @@ public class DichVuTuongTacBaiViet : IDichVuTuongTacBaiViet
 
         return TaoBinhLuanDTO(
             binhLuanDaLuu,
-            danhSachNguoiDungDTO);
+            danhSachNguoiDungDTO,
+            maNguoiDung);
     }
 
     // =====================================================
@@ -143,8 +191,11 @@ public class DichVuTuongTacBaiViet : IDichVuTuongTacBaiViet
         var danhSachBinhLuan = await truyVan
             .AsNoTracking()
             .Include(x => x.NguoiDung)
+            .Include(x => x.CamXucBinhLuans)
             .Include(x => x.CacBinhLuanCon.Where(y => !y.DaXoa))
                 .ThenInclude(x => x.NguoiDung)
+            .Include(x => x.CacBinhLuanCon.Where(y => !y.DaXoa))
+                .ThenInclude(x => x.CamXucBinhLuans)
             .OrderBy(x => x.NgayTao)
             .ThenBy(x => x.MaBinhLuan)
             .Skip((trang - 1) * kichThuocTrang)
@@ -173,7 +224,8 @@ public class DichVuTuongTacBaiViet : IDichVuTuongTacBaiViet
         {
             var binhLuanDTO = TaoBinhLuanDTO(
                 binhLuan,
-                danhSachNguoiDungDTO);
+                danhSachNguoiDungDTO,
+                maNguoiXem);
 
             // Chỉ lấy câu trả lời chưa bị xóa.
             foreach (var cauTraLoi in binhLuan.CacBinhLuanCon
@@ -183,7 +235,8 @@ public class DichVuTuongTacBaiViet : IDichVuTuongTacBaiViet
                 binhLuanDTO.CacCauTraLoi.Add(
                     TaoBinhLuanDTO(
                         cauTraLoi,
-                        danhSachNguoiDungDTO));
+                        danhSachNguoiDungDTO,
+                        maNguoiXem));
             }
 
             ketQua.Add(binhLuanDTO);
@@ -212,6 +265,7 @@ public class DichVuTuongTacBaiViet : IDichVuTuongTacBaiViet
     {
         var binhLuan = await _coSoDuLieu.BinhLuans
             .Include(x => x.NguoiDung)
+            .Include(x => x.CamXucBinhLuans)
             .SingleOrDefaultAsync(
                 x =>
                     x.MaBinhLuan == maBinhLuan &&
@@ -253,7 +307,8 @@ public class DichVuTuongTacBaiViet : IDichVuTuongTacBaiViet
 
         return TaoBinhLuanDTO(
             binhLuan,
-            danhSachNguoiDungDTO);
+            danhSachNguoiDungDTO,
+            maNguoiDung);
     }
 
     // =====================================================
@@ -266,6 +321,7 @@ public class DichVuTuongTacBaiViet : IDichVuTuongTacBaiViet
         CancellationToken huyBo = default)
     {
         var binhLuan = await _coSoDuLieu.BinhLuans
+            .Include(x => x.CamXucBinhLuans)
             .SingleOrDefaultAsync(
                 x =>
                     x.MaBinhLuan == maBinhLuan &&
@@ -291,7 +347,120 @@ public class DichVuTuongTacBaiViet : IDichVuTuongTacBaiViet
         binhLuan.ThoiDiemXoa = DateTime.UtcNow;
         binhLuan.NgayCapNhat = DateTime.UtcNow;
 
+        if (binhLuan.CamXucBinhLuans.Count > 0)
+        {
+            _coSoDuLieu.CamXucBinhLuans.RemoveRange(binhLuan.CamXucBinhLuans);
+        }
+
         await _coSoDuLieu.SaveChangesAsync(huyBo);
+    }
+
+    // =====================================================
+    // 4B. THEM / DOI / GO CAM XUC BINH LUAN
+    // =====================================================
+
+    public async Task<BinhLuanResponseDTO> CapNhatCamXucBinhLuanAsync(
+        Guid maNguoiDung,
+        Guid maBinhLuan,
+        CapNhatCamXucBinhLuanDTO duLieu,
+        CancellationToken huyBo = default)
+    {
+        await KiemTraNguoiDungAsync(maNguoiDung, huyBo);
+
+        var binhLuan = await _coSoDuLieu.BinhLuans
+            .Include(x => x.NguoiDung)
+            .Include(x => x.CamXucBinhLuans)
+            .SingleOrDefaultAsync(
+                x =>
+                    x.MaBinhLuan == maBinhLuan &&
+                    !x.DaXoa &&
+                    !x.BaiViet.DaXoa &&
+                    x.BaiViet.NguoiDung.DangHoatDong &&
+                    x.BaiViet.NguoiDung.ThoiDiemXacThucEmail != null,
+                huyBo);
+
+        if (binhLuan == null)
+        {
+            throw new NgoaiLeNghiepVu(
+                StatusCodes.Status404NotFound,
+                "Không tìm thấy bình luận.");
+        }
+
+        var bieuTuong = (duLieu.BieuTuong ?? string.Empty).Trim();
+
+        if (!KiemTraBieuTuongCamXuc.LaMotBieuTuongCamXucHopLe(bieuTuong))
+        {
+            throw new NgoaiLeNghiepVu(
+                StatusCodes.Status400BadRequest,
+                "Chỉ được chọn một biểu tượng cảm xúc hợp lệ.");
+        }
+
+        var camXucHienTai = binhLuan.CamXucBinhLuans
+            .SingleOrDefault(x => x.MaNguoiDung == maNguoiDung);
+
+        var daTaoMoi = false;
+
+        if (camXucHienTai != null && camXucHienTai.BieuTuong == bieuTuong)
+        {
+            _coSoDuLieu.CamXucBinhLuans.Remove(camXucHienTai);
+        }
+        else if (camXucHienTai != null)
+        {
+            camXucHienTai.BieuTuong = bieuTuong;
+            camXucHienTai.NgayTao = DateTime.UtcNow;
+        }
+        else
+        {
+            var camXucMoi = new CamXucBinhLuan
+            {
+                MaBinhLuan = binhLuan.MaBinhLuan,
+                MaNguoiDung = maNguoiDung,
+                BieuTuong = bieuTuong,
+                NgayTao = DateTime.UtcNow
+            };
+
+            _coSoDuLieu.CamXucBinhLuans.Add(camXucMoi);
+            daTaoMoi = true;
+        }
+
+        try
+        {
+            await _coSoDuLieu.SaveChangesAsync(huyBo);
+        }
+        catch (DbUpdateException)
+        {
+            throw new NgoaiLeNghiepVu(
+                StatusCodes.Status409Conflict,
+                "Cảm xúc vừa được cập nhật. Vui lòng thử lại.");
+        }
+
+        if (daTaoMoi)
+        {
+            await ThuTaoThongBaoAnToanAsync(
+                binhLuan.MaNguoiDung,
+                maNguoiDung,
+                "cam_xuc_binh_luan",
+                binhLuan.MaBaiViet,
+                binhLuan.MaBinhLuan,
+                null,
+                huyBo);
+        }
+
+        var binhLuanCapNhat = await _coSoDuLieu.BinhLuans
+            .AsNoTracking()
+            .Include(x => x.NguoiDung)
+            .Include(x => x.CamXucBinhLuans)
+            .SingleAsync(x => x.MaBinhLuan == maBinhLuan, huyBo);
+
+        var danhSachNguoiDungDTO = await TaoDanhSachNguoiDungDTOAsync(
+            new List<NguoiDung> { binhLuanCapNhat.NguoiDung },
+            maNguoiDung,
+            huyBo);
+
+        return TaoBinhLuanDTO(
+            binhLuanCapNhat,
+            danhSachNguoiDungDTO,
+            maNguoiDung);
     }
 
     // =====================================================
@@ -305,7 +474,7 @@ public class DichVuTuongTacBaiViet : IDichVuTuongTacBaiViet
     {
         await KiemTraNguoiDungAsync(maNguoiDung, huyBo);
 
-        await KiemTraBaiVietAsync(maBaiViet, huyBo);
+        var maChuBaiViet = await KiemTraBaiVietAsync(maBaiViet, huyBo);
 
         var daThich = await _coSoDuLieu.LuotThichBaiViets
             .AnyAsync(
@@ -313,6 +482,8 @@ public class DichVuTuongTacBaiViet : IDichVuTuongTacBaiViet
                     x.MaBaiViet == maBaiViet &&
                     x.MaNguoiDung == maNguoiDung,
                 huyBo);
+
+        var daTaoMoi = false;
 
         if (!daThich)
         {
@@ -329,6 +500,7 @@ public class DichVuTuongTacBaiViet : IDichVuTuongTacBaiViet
             try
             {
                 await _coSoDuLieu.SaveChangesAsync(huyBo);
+                daTaoMoi = true;
             }
             catch (DbUpdateException)
             {
@@ -349,6 +521,18 @@ public class DichVuTuongTacBaiViet : IDichVuTuongTacBaiViet
                     throw;
                 }
             }
+        }
+
+        if (daTaoMoi)
+        {
+            await ThuTaoThongBaoAnToanAsync(
+                maChuBaiViet,
+                maNguoiDung,
+                "thich_bai_viet",
+                maBaiViet,
+                null,
+                null,
+                huyBo);
         }
 
         return await TaoTrangThaiThichAsync(
@@ -400,7 +584,7 @@ public class DichVuTuongTacBaiViet : IDichVuTuongTacBaiViet
     {
         await KiemTraNguoiDungAsync(maNguoiDung, huyBo);
 
-        await KiemTraBaiVietAsync(maBaiViet, huyBo);
+        var maChuBaiViet = await KiemTraBaiVietAsync(maBaiViet, huyBo);
 
         var loaiChiaSe = duLieu.LoaiChiaSe.Trim();
 
@@ -494,6 +678,15 @@ public class DichVuTuongTacBaiViet : IDichVuTuongTacBaiViet
 
             throw;
         }
+
+        await ThuTaoThongBaoAnToanAsync(
+            maChuBaiViet,
+            maNguoiDung,
+            "chia_se_bai_viet",
+            maBaiViet,
+            null,
+            chiaSe.MaLuotChiaSe,
+            huyBo);
 
         return await LayChiaSeTheoMaAsync(
             chiaSe.MaLuotChiaSe,
@@ -627,24 +820,61 @@ public class DichVuTuongTacBaiViet : IDichVuTuongTacBaiViet
         }
     }
 
-    private async Task KiemTraBaiVietAsync(
+    private async Task<Guid> KiemTraBaiVietAsync(
         Guid maBaiViet,
         CancellationToken huyBo)
     {
-        var tonTai = await _coSoDuLieu.BaiViets
-            .AnyAsync(
-                x =>
-                    x.MaBaiViet == maBaiViet &&
-                    !x.DaXoa &&
-                    x.NguoiDung.DangHoatDong &&
-                    x.NguoiDung.ThoiDiemXacThucEmail != null,
-                huyBo);
+        var maChuBaiViet = await _coSoDuLieu.BaiViets
+            .Where(x =>
+                x.MaBaiViet == maBaiViet &&
+                !x.DaXoa &&
+                x.NguoiDung.DangHoatDong &&
+                x.NguoiDung.ThoiDiemXacThucEmail != null)
+            .Select(x => (Guid?)x.MaNguoiDung)
+            .SingleOrDefaultAsync(huyBo);
 
-        if (!tonTai)
+        if (!maChuBaiViet.HasValue)
         {
             throw new NgoaiLeNghiepVu(
                 StatusCodes.Status404NotFound,
                 "Không tìm thấy bài viết.");
+        }
+
+        return maChuBaiViet.Value;
+    }
+
+    private async Task ThuTaoThongBaoAnToanAsync(
+        Guid maNguoiNhan,
+        Guid maNguoiThucHien,
+        string loaiThongBao,
+        Guid? maBaiViet,
+        Guid? maBinhLuan,
+        Guid? maLuotChiaSe,
+        CancellationToken huyBo)
+    {
+        if (maNguoiNhan == maNguoiThucHien)
+        {
+            return;
+        }
+
+        try
+        {
+            await _dichVuThongBao.TaoThongBaoAsync(
+                maNguoiNhan,
+                maNguoiThucHien,
+                loaiThongBao,
+                maBaiViet,
+                maBinhLuan,
+                maLuotChiaSe,
+                huyBo);
+        }
+        catch (Exception loi) when (loi is not OperationCanceledException || !huyBo.IsCancellationRequested)
+        {
+            _logger.LogWarning(
+                loi,
+                "Không thể tạo thông báo {LoaiThongBao} cho người dùng {MaNguoiNhan}.",
+                loaiThongBao,
+                maNguoiNhan);
         }
     }
 
@@ -843,8 +1073,26 @@ public class DichVuTuongTacBaiViet : IDichVuTuongTacBaiViet
 
     private BinhLuanResponseDTO TaoBinhLuanDTO(
         BinhLuan binhLuan,
-        Dictionary<Guid, NguoiDungDTO> danhSachNguoiDungDTO)
+        Dictionary<Guid, NguoiDungDTO> danhSachNguoiDungDTO,
+        Guid? maNguoiXem)
     {
+        var danhSachCamXuc = binhLuan.DaXoa
+            ? new List<CamXucBinhLuanNhomDTO>()
+            : binhLuan.CamXucBinhLuans
+                .GroupBy(x => x.BieuTuong)
+                .OrderBy(x => x.Key)
+                .Select(nhom => new CamXucBinhLuanNhomDTO
+                {
+                    BieuTuong = nhom.Key,
+                    SoLuong = nhom.Count(),
+                    CuaToi = maNguoiXem.HasValue &&
+                        nhom.Any(x => x.MaNguoiDung == maNguoiXem.Value),
+                    DanhSachMaNguoiDung = nhom
+                        .Select(x => x.MaNguoiDung)
+                        .ToList()
+                })
+                .ToList();
+
         return new BinhLuanResponseDTO
         {
             MaBinhLuan = binhLuan.MaBinhLuan,
@@ -859,7 +1107,9 @@ public class DichVuTuongTacBaiViet : IDichVuTuongTacBaiViet
             NgayTao = binhLuan.NgayTao,
 
             NguoiBinhLuan = danhSachNguoiDungDTO[
-                binhLuan.MaNguoiDung]
+                binhLuan.MaNguoiDung],
+
+            DanhSachCamXuc = danhSachCamXuc
         };
     }
 

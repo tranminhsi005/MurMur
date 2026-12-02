@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { AnimatePresence, motion } from "motion/react";
 import {
   ChevronLeft,
@@ -7,15 +8,16 @@ import {
   MessageCircle,
   Plus,
   Reply,
-  Search,
   Send,
   Smile,
   Trash2,
+  Users,
   X,
 } from "lucide-react";
 
 import {
   layDanhSachCuocTroChuyen,
+  layChiTietCuocTroChuyen,
   taoCuocTroChuyenCaNhan,
   danhDauCuocTroChuyenDaDoc,
   layLichSuTinNhan,
@@ -23,26 +25,29 @@ import {
   xoaTinNhan,
   capNhatCamXucTinNhan,
 } from "../api/chatApi";
-import { timKiemNguoiDung } from "../api/nguoiDungApi";
 import { guiHub } from "../api/hub";
 import { useHub } from "../hooks/useHub";
 import { useAuth } from "../contexts/AuthContext";
 import { docThoiDiem, gioPhut, nhanThoiGianNgan } from "../utils/thoiGian";
+import {
+  CAC_CAM_XUC,
+  cungMa,
+  tinhCamXucSauKhiThaCuaToi,
+} from "../utils/camXuc";
 
 import Avatar from "../components/common/Avatar";
-import Modal from "../components/common/Modal";
 import AlertBanner from "../components/common/AlertBanner";
 import EmptyState from "../components/common/EmptyState";
 import XemAnhModal from "../components/bai-viet/XemAnhModal";
+import ModalTaoChat from "../components/chat/ModalTaoChat";
+import ModalThongTinNhom from "../components/chat/ModalThongTinNhom";
 
 const DUONG_CONG = [0.22, 1, 0.36, 1];
 const KICH_THUOC_TIN = 30;
 const SO_ANH_TOI_DA = 5;
 const DUNG_LUONG_TOI_DA = 5 * 1024 * 1024;
 const LOAI_ANH_HOP_LE = ["image/jpeg", "image/png", "image/webp"];
-
-// Bộ cảm xúc nhanh (backend nhận bất kỳ 1 emoji hợp lệ).
-const CAC_CAM_XUC = ["❤️", "😂", "😮", "😢", "😡", "👍"];
+const KHOANG_GOP_TIN_MS = 5 * 60 * 1000;
 const NOI_DUNG_DA_THU_HOI = "Tin nhắn đã bị thu hồi.";
 
 function layThongBaoLoi(error) {
@@ -68,14 +73,6 @@ function anhHienThi(cuoc) {
     : cuoc.duongDanAnhDaiDien;
 }
 
-function cungMa(a, b) {
-  if (!a || !b) {
-    return false;
-  }
-
-  return String(a).toLowerCase() === String(b).toLowerCase();
-}
-
 function tomTatTinNhan(tinNhan) {
   if (!tinNhan) {
     return "";
@@ -92,66 +89,6 @@ function tomTatTinNhan(tinNhan) {
   return tinNhan.danhSachTepTinNhan?.length > 0 ? "[Hình ảnh]" : "";
 }
 
-function tinhCamXucSauKhiThaCuaToi(danhSachCu, bieuTuong, maToi) {
-  const danhSach = danhSachCu || [];
-
-  const emojiCu = danhSach.find(function (cx) {
-    return cx.cuaToi;
-  })?.bieuTuong;
-
-  let moi = danhSach
-    .map(function (cx) {
-      if (!cx.cuaToi) {
-        return cx;
-      }
-
-      return {
-        ...cx,
-        soLuong: cx.soLuong - 1,
-        cuaToi: false,
-        danhSachMaNguoiDung: (cx.danhSachMaNguoiDung || []).filter(
-          function (ma) {
-            return !cungMa(ma, maToi);
-          },
-        ),
-      };
-    })
-    .filter(function (cx) {
-      return cx.soLuong > 0;
-    });
-
-  if (emojiCu !== bieuTuong) {
-    const daCo = moi.some(function (cx) {
-      return cx.bieuTuong === bieuTuong;
-    });
-
-    if (daCo) {
-      moi = moi.map(function (cx) {
-        return cx.bieuTuong === bieuTuong
-          ? {
-              ...cx,
-              soLuong: cx.soLuong + 1,
-              cuaToi: true,
-              danhSachMaNguoiDung: [...(cx.danhSachMaNguoiDung || []), maToi],
-            }
-          : cx;
-      });
-    } else {
-      moi = [
-        ...moi,
-        {
-          bieuTuong,
-          soLuong: 1,
-          cuaToi: true,
-          danhSachMaNguoiDung: [maToi],
-        },
-      ];
-    }
-  }
-
-  return moi;
-}
-
 function sapXepTinNhan(danhSach) {
   return [...danhSach].sort(function (a, b) {
     return (
@@ -159,6 +96,22 @@ function sapXepTinNhan(danhSach) {
       (docThoiDiem(b.ngayTao)?.getTime() || 0)
     );
   });
+}
+
+function gomTrangThaiOnline(danhSachCuoc) {
+  const banDo = {};
+
+  (danhSachCuoc || []).forEach(function (cuoc) {
+    (cuoc.danhSachThanhVien || []).forEach(function (tv) {
+      if (tv.maNguoiDung) {
+        banDo[String(tv.maNguoiDung).toLowerCase()] = Boolean(
+          tv.dangTrucTuyen,
+        );
+      }
+    });
+  });
+
+  return banDo;
 }
 
 // ------------------------------------------------
@@ -182,6 +135,10 @@ function NutThaoTac({ title, onClick, children }) {
 function BongBongTin({
   tinNhan,
   hienTenNguoiGui,
+  laTinCuoiCum,
+  laTinCuoiCuaCuoc,
+  nguoiDaDoc,
+  nguoiDungToi,
   maToi,
   noiBat,
   onThuHoi,
@@ -310,6 +267,17 @@ function BongBongTin({
     </div>
   );
 
+  const avatarUrl = cuaToi
+    ? tinNhan.anhDaiDienNguoiGui || nguoiDungToi?.duongDanAnhDaiDien
+    : tinNhan.anhDaiDienNguoiGui;
+  const hoTenGui = cuaToi
+    ? tinNhan.hoTenNguoiGui || nguoiDungToi?.hoTen
+    : tinNhan.hoTenNguoiGui;
+  const hoSoUrl =
+    !cuaToi && tinNhan.tenDangNhapNguoiGui
+      ? `/ho-so/${encodeURIComponent(tinNhan.tenDangNhapNguoiGui)}`
+      : null;
+
   return (
     <motion.div
       id={`tin-nhan-${tinNhan.maTinNhan}`}
@@ -325,17 +293,38 @@ function BongBongTin({
       }`}
     >
       {hienTenNguoiGui && !cuaToi && (
-        <span className="mb-1 ml-3 text-[11px] font-semibold text-ink-subtle">
+        <span className="mb-1 ml-12 text-[11px] font-semibold text-ink-subtle">
           {tinNhan.hoTenNguoiGui}
         </span>
       )}
 
       <div
-        ref={vungRef}
-        className={`relative max-w-[80%] sm:max-w-[75%] ${
-          danhSachCamXuc.length > 0 ? "mb-3.5" : ""
+        className={`flex w-full items-end gap-2 ${
+          cuaToi ? "flex-row-reverse" : "flex-row"
         }`}
       >
+        {/* Avatar sát bên tin nhắn */}
+        <div className="flex w-8 shrink-0 items-end justify-center">
+          {laTinCuoiCum &&
+            (hoSoUrl ? (
+              <Link
+                to={hoSoUrl}
+                title={hoTenGui}
+                className="rounded-full transition-opacity hover:opacity-85"
+              >
+                <Avatar src={avatarUrl} name={hoTenGui} size="h-8 w-8" />
+              </Link>
+            ) : (
+              <Avatar src={avatarUrl} name={hoTenGui} size="h-8 w-8" />
+            ))}
+        </div>
+
+        <div
+          ref={vungRef}
+          className={`relative max-w-[75%] sm:max-w-[70%] ${
+            danhSachCamXuc.length > 0 ? "mb-3.5" : ""
+          }`}
+        >
         {thanhThaoTac}
 
         {/* Bảng chọn cảm xúc */}
@@ -502,11 +491,56 @@ function BongBongTin({
             })}
           </div>
         )}
+        </div>
       </div>
 
-      <span className="mx-2 mt-1 text-[10px] tabular-nums text-ink-subtle">
+      <span
+        className={`mt-1 text-[10px] tabular-nums text-ink-subtle ${
+          cuaToi ? "mr-10" : "ml-10"
+        }`}
+      >
         {gioPhut(tinNhan.ngayTao)}
       </span>
+
+      {/* Trạng thái đã xem / người đã đọc */}
+      {(nguoiDaDoc.length > 0 ||
+        (laTinCuoiCuaCuoc && cuaToi && !tinNhan.daXoa)) && (
+        <div
+          className="mr-10 mt-1 flex items-center justify-end gap-1.5 self-end"
+          title={
+            nguoiDaDoc.length > 0
+              ? `Đã xem bởi ${nguoiDaDoc.map((x) => x.hoTen).join(", ")}`
+              : "Đã gửi"
+          }
+        >
+          {laTinCuoiCuaCuoc && cuaToi && !tinNhan.daXoa && (
+            <span className="text-[10px] font-medium text-ink-subtle">
+              {nguoiDaDoc.length > 0 ? "Đã xem" : "Đã gửi"}
+            </span>
+          )}
+
+          {nguoiDaDoc.length > 0 && (
+            <div className="flex items-center -space-x-1.5">
+              {nguoiDaDoc.slice(0, 4).map(function (tv) {
+                return (
+                  <Avatar
+                    key={tv.maNguoiDung}
+                    src={tv.anhDaiDienUrl}
+                    name={tv.hoTen}
+                    size="h-4 w-4"
+                    className="ring-1 ring-surface-card"
+                  />
+                );
+              })}
+              {nguoiDaDoc.length > 4 && (
+                <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-surface-subtle px-1 text-[9px] font-bold text-ink-secondary ring-1 ring-surface-card">
+                  +{nguoiDaDoc.length - 4}
+                </span>
+              )}
+            </div>
+          )}
+        </div>
+      )}
     </motion.div>
   );
 }
@@ -518,7 +552,7 @@ function DangNhapTin() {
       initial={{ opacity: 0, scale: 0.85, y: 8 }}
       animate={{ opacity: 1, scale: 1, y: 0 }}
       exit={{ opacity: 0, scale: 0.85 }}
-      className="flex w-fit gap-1 rounded-2xl rounded-bl-md bg-surface-subtle px-4 py-3.5"
+      className="ml-10 flex w-fit gap-1 rounded-2xl rounded-bl-md bg-surface-subtle px-4 py-3.5"
       aria-label="Đang nhập tin nhắn"
     >
       {[0, 1, 2].map(function (i) {
@@ -536,186 +570,14 @@ function DangNhapTin() {
 }
 
 // ------------------------------------------------
-// Modal tạo cuộc trò chuyện mới
-// ------------------------------------------------
-
-function ModalChatMoi({ onDong, onChon }) {
-  const inputId = useId();
-  const [tuKhoa, setTuKhoa] = useState("");
-  const [ketQua, setKetQua] = useState([]);
-  const [dangTim, setDangTim] = useState(false);
-  const [dangTao, setDangTao] = useState("");
-  const [loi, setLoi] = useState("");
-
-  useEffect(
-    function () {
-      const tuKhoaSach = tuKhoa.trim();
-
-      if (!tuKhoaSach) {
-        return;
-      }
-
-      const boDieuKhien = new AbortController();
-
-      const boDem = setTimeout(async function () {
-        setDangTim(true);
-
-        try {
-          const du = await timKiemNguoiDung(
-            tuKhoaSach,
-            1,
-            10,
-            boDieuKhien.signal,
-          );
-
-          if (!boDieuKhien.signal.aborted) {
-            setKetQua(du.danhSach || []);
-          }
-        } catch {
-          // Bỏ qua lỗi hủy / mạng khi đang gõ.
-        } finally {
-          if (!boDieuKhien.signal.aborted) {
-            setDangTim(false);
-          }
-        }
-      }, 350);
-
-      return function () {
-        clearTimeout(boDem);
-        boDieuKhien.abort();
-      };
-    },
-    [tuKhoa],
-  );
-
-  async function xuLyChon(nguoi) {
-    if (dangTao) {
-      return;
-    }
-
-    setDangTao(nguoi.maNguoiDung);
-    setLoi("");
-
-    try {
-      const cuoc = await taoCuocTroChuyenCaNhan(nguoi.maNguoiDung);
-      onChon(cuoc);
-    } catch (error) {
-      setLoi(layThongBaoLoi(error));
-      setDangTao("");
-    }
-  }
-
-  const hienKetQua = tuKhoa.trim() ? ketQua : [];
-
-  return (
-    <Modal title="Cuộc trò chuyện mới" size="sm" onClose={onDong}>
-      <div className="p-5">
-        <div className="relative">
-          <label htmlFor={inputId} className="sr-only">
-            Tìm người dùng theo tên hoặc username
-          </label>
-          <Search
-            size={17}
-            aria-hidden="true"
-            className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-subtle"
-          />
-
-          <input
-            id={inputId}
-            autoFocus
-            type="search"
-            value={tuKhoa}
-            onChange={function (e) {
-              setTuKhoa(e.target.value);
-            }}
-            placeholder="Tìm theo tên hoặc username..."
-            autoComplete="off"
-            autoCorrect="off"
-            autoCapitalize="none"
-            spellCheck={false}
-            className="min-h-11 w-full rounded-xl border border-border-control bg-surface-subtle py-2.5 pl-10 pr-4 text-base text-ink-primary outline-none transition placeholder:text-ink-subtle focus:border-accent-solid focus:bg-surface-card sm:text-sm"
-          />
-        </div>
-
-        {loi && <AlertBanner variant="error" message={loi} className="mt-3" />}
-
-        <div className="mt-3 max-h-72 overflow-y-auto">
-          {dangTim && (
-            <div
-              role="status"
-              className="flex justify-center py-6 text-ink-muted"
-            >
-              <LoaderCircle
-                size={20}
-                className="animate-spin"
-                aria-hidden="true"
-              />
-            </div>
-          )}
-
-          {!dangTim && tuKhoa.trim() && hienKetQua.length === 0 && (
-            <p className="py-6 text-center text-sm text-ink-subtle">
-              Không tìm thấy người dùng nào.
-            </p>
-          )}
-
-          {!dangTim &&
-            hienKetQua.map(function (nguoi, i) {
-              return (
-                <motion.button
-                  key={nguoi.maNguoiDung}
-                  type="button"
-                  onClick={function () {
-                    xuLyChon(nguoi);
-                  }}
-                  initial={{ opacity: 0, x: -10 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  transition={{
-                    delay: i * 0.03,
-                    duration: 0.3,
-                    ease: DUONG_CONG,
-                  }}
-                  className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition hover:bg-surface-hover"
-                >
-                  <Avatar
-                    src={nguoi.anhDaiDienUrl}
-                    name={nguoi.hoTen}
-                    size="h-11 w-11"
-                  />
-
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-bold text-ink-primary">
-                      {nguoi.hoTen}
-                    </p>
-
-                    <p className="truncate text-xs text-ink-subtle">
-                      @{nguoi.tenDangNhap}
-                    </p>
-                  </div>
-
-                  {dangTao === nguoi.maNguoiDung && (
-                    <LoaderCircle
-                      size={16}
-                      className="animate-spin text-ink-muted"
-                      aria-hidden="true"
-                    />
-                  )}
-                </motion.button>
-              );
-            })}
-        </div>
-      </div>
-    </Modal>
-  );
-}
-
-// ------------------------------------------------
 // Trang Tin nhắn
 // ------------------------------------------------
 
 function Chat() {
   const { nguoiDung } = useAuth();
   const maToi = nguoiDung?.maNguoiDung;
+  const [searchParams, setSearchParams] = useSearchParams();
+  const maNguoiDungParam = searchParams.get("nguoiDung");
 
   const [danhSachCuoc, setDanhSachCuoc] = useState([]);
   const [dangTaiDanhSach, setDangTaiDanhSach] = useState(true);
@@ -733,7 +595,9 @@ function Chat() {
   const [thongBaoLoi, setThongBaoLoi] = useState("");
 
   const [dangNhap, setDangNhap] = useState({});
+  const [nguoiOnline, setNguoiOnline] = useState({});
   const [moModalMoi, setMoModalMoi] = useState(false);
+  const [moThongTinNhom, setMoThongTinNhom] = useState(false);
   const [dangTraLoi, setDangTraLoi] = useState(null);
   const [maTinNoiBat, setMaTinNoiBat] = useState(null);
   const [anhXem, setAnhXem] = useState(null);
@@ -749,26 +613,164 @@ function Chat() {
   const dangBaoNhapRef = useRef(false);
 
   const cuocDangChon = danhSachCuoc.find(function (c) {
-    return c.maCuocTroChuyen === maDangChon;
+    return cungMa(c.maCuocTroChuyen, maDangChon);
   });
 
   const laNhom = cuocDangChon?.loaiCuocTroChuyen === "nhom";
 
-  async function taiDanhSach() {
+  const taiDanhSach = useCallback(async function () {
     try {
       const ketQua = await layDanhSachCuocTroChuyen(1, 50);
-      setDanhSachCuoc(ketQua.danhSach || []);
+      const danhSach = ketQua.danhSach || [];
+      setDanhSachCuoc(danhSach);
+      setNguoiOnline(function (cu) {
+        return { ...cu, ...gomTrangThaiOnline(danhSach) };
+      });
     } catch (error) {
       setThongBaoLoi(layThongBaoLoi(error));
     } finally {
       setDangTaiDanhSach(false);
     }
-  }
-
-  useEffect(function () {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    taiDanhSach();
   }, []);
+
+  const capNhatCuocTrongDanhSach = useCallback(function (cuocMoi) {
+    if (!cuocMoi?.maCuocTroChuyen) {
+      return;
+    }
+
+    setDanhSachCuoc(function (cu) {
+      const daCo = cu.some((c) =>
+        cungMa(c.maCuocTroChuyen, cuocMoi.maCuocTroChuyen),
+      );
+
+      if (!daCo) {
+        return [cuocMoi, ...cu];
+      }
+
+      return cu.map(function (c) {
+        return cungMa(c.maCuocTroChuyen, cuocMoi.maCuocTroChuyen) ? cuocMoi : c;
+      });
+    });
+
+    setNguoiOnline(function (cu) {
+      return { ...cu, ...gomTrangThaiOnline([cuocMoi]) };
+    });
+  }, []);
+
+  const capNhatThoiDiemDocTrongDanhSach = useCallback(
+    function (maCuocTroChuyen, maNguoiDoc, thoiDiemDocDen) {
+      if (!maCuocTroChuyen || !maNguoiDoc || !thoiDiemDocDen) {
+        return;
+      }
+
+      setDanhSachCuoc(function (cu) {
+        return cu.map(function (c) {
+          if (!cungMa(c.maCuocTroChuyen, maCuocTroChuyen)) {
+            return c;
+          }
+
+          return {
+            ...c,
+            soTinNhanChuaDoc: cungMa(maNguoiDoc, maToi)
+              ? 0
+              : c.soTinNhanChuaDoc,
+            danhSachThanhVien: (c.danhSachThanhVien || []).map(function (tv) {
+              return cungMa(tv.maNguoiDung, maNguoiDoc)
+                ? { ...tv, thoiDiemDocDen }
+                : tv;
+            }),
+          };
+        });
+      });
+    },
+    [maToi],
+  );
+
+  const danhDauDaDocNeuDangXem = useCallback(
+    function (maCuoc) {
+      if (!maCuoc || document.visibilityState !== "visible") {
+        return;
+      }
+
+      const thoiDiemHienTai = new Date().toISOString();
+      capNhatThoiDiemDocTrongDanhSach(maCuoc, maToi, thoiDiemHienTai);
+      danhDauCuocTroChuyenDaDoc(maCuoc).catch(function () {});
+    },
+    [maToi, capNhatThoiDiemDocTrongDanhSach],
+  );
+
+  useEffect(
+    function () {
+      let daHuy = false;
+
+      layDanhSachCuocTroChuyen(1, 50)
+        .then(function (ketQua) {
+          if (daHuy) {
+            return;
+          }
+
+          const danhSach = ketQua.danhSach || [];
+          setDanhSachCuoc(function (cu) {
+            const tapMoi = new Set(
+              danhSach.map((c) => String(c.maCuocTroChuyen).toLowerCase()),
+            );
+            const chuaCo = cu.filter(
+              (c) => !tapMoi.has(String(c.maCuocTroChuyen).toLowerCase()),
+            );
+            return [...chuaCo, ...danhSach];
+          });
+          setNguoiOnline(function (cu) {
+            return { ...cu, ...gomTrangThaiOnline(danhSach) };
+          });
+        })
+        .catch(function (error) {
+          if (!daHuy) {
+            setThongBaoLoi(layThongBaoLoi(error));
+          }
+        })
+        .finally(function () {
+          if (!daHuy) {
+            setDangTaiDanhSach(false);
+          }
+        });
+
+      return function () {
+        daHuy = true;
+      };
+    },
+    [],
+  );
+
+  useEffect(
+    function () {
+      if (!maNguoiDungParam || !maToi || cungMa(maNguoiDungParam, maToi)) {
+        return;
+      }
+
+      let daHuy = false;
+
+      taoCuocTroChuyenCaNhan(maNguoiDungParam)
+        .then(function (cuoc) {
+          if (daHuy || !cuoc?.maCuocTroChuyen) {
+            return;
+          }
+
+          capNhatCuocTrongDanhSach(cuoc);
+          setMaDangChon(cuoc.maCuocTroChuyen);
+          setSearchParams({}, { replace: true });
+        })
+        .catch(function (error) {
+          if (!daHuy) {
+            setThongBaoLoi(layThongBaoLoi(error));
+          }
+        });
+
+      return function () {
+        daHuy = true;
+      };
+    },
+    [maNguoiDungParam, maToi, capNhatCuocTrongDanhSach, setSearchParams],
+  );
 
   useEffect(
     function () {
@@ -801,15 +803,7 @@ function Chat() {
           setTrangTin(ketQua.trang || 1);
           setTongTrangTin(ketQua.tongSoTrang || 0);
 
-          danhDauCuocTroChuyenDaDoc(maDangChon).catch(function () {});
-
-          setDanhSachCuoc(function (cu) {
-            return cu.map(function (c) {
-              return c.maCuocTroChuyen === maDangChon
-                ? { ...c, soTinNhanChuaDoc: 0 }
-                : c;
-            });
-          });
+          danhDauDaDocNeuDangXem(maDangChon);
         } catch (error) {
           if (!boDieuKhien.signal.aborted) {
             setThongBaoLoi(layThongBaoLoi(error));
@@ -827,7 +821,46 @@ function Chat() {
         boDieuKhien.abort();
       };
     },
-    [maDangChon],
+    [maDangChon, danhDauDaDocNeuDangXem],
+  );
+
+  useEffect(
+    function () {
+      if (!maDangChon) {
+        return;
+      }
+
+      function xuLyQuayLaiTab() {
+        if (document.visibilityState !== "visible") {
+          return;
+        }
+
+        const coChuaDoc = (cuocDangChon?.soTinNhanChuaDoc || 0) > 0;
+        const thanhVienToi = cuocDangChon?.danhSachThanhVien?.find((tv) =>
+          cungMa(tv.maNguoiDung, maToi),
+        );
+        const mocDocToi =
+          docThoiDiem(thanhVienToi?.thoiDiemDocDen)?.getTime() || 0;
+        const tinCuoiCuaNguoiKhac = [...tinNhans]
+          .reverse()
+          .find((t) => !t.laTinNhanCuaToi && !t.daXoa);
+        const mocTinCuoi =
+          docThoiDiem(tinCuoiCuaNguoiKhac?.ngayTao)?.getTime() || 0;
+
+        if (coChuaDoc || (mocTinCuoi > 0 && mocTinCuoi > mocDocToi)) {
+          danhDauDaDocNeuDangXem(maDangChon);
+        }
+      }
+
+      document.addEventListener("visibilitychange", xuLyQuayLaiTab);
+      window.addEventListener("focus", xuLyQuayLaiTab);
+
+      return function () {
+        document.removeEventListener("visibilitychange", xuLyQuayLaiTab);
+        window.removeEventListener("focus", xuLyQuayLaiTab);
+      };
+    },
+    [maDangChon, cuocDangChon, tinNhans, maToi, danhDauDaDocNeuDangXem],
   );
 
   useEffect(
@@ -905,8 +938,8 @@ function Chat() {
   }
 
   function capNhatDanhSachKhiCoTin(tinNhan, dangMo) {
-    const daCo = danhSachCuoc.some(
-      (c) => c.maCuocTroChuyen === tinNhan.maCuocTroChuyen,
+    const daCo = danhSachCuoc.some((c) =>
+      cungMa(c.maCuocTroChuyen, tinNhan.maCuocTroChuyen),
     );
 
     if (!daCo) {
@@ -915,8 +948,8 @@ function Chat() {
     }
 
     setDanhSachCuoc(function (cu) {
-      const cuoc = cu.find(
-        (c) => c.maCuocTroChuyen === tinNhan.maCuocTroChuyen,
+      const cuoc = cu.find((c) =>
+        cungMa(c.maCuocTroChuyen, tinNhan.maCuocTroChuyen),
       );
 
       if (!cuoc) {
@@ -930,14 +963,20 @@ function Chat() {
           : tinNhan.noiDung || "[Hình ảnh]",
         thoiDiemTinNhanCuoi: tinNhan.ngayTao,
         soTinNhanChuaDoc:
-          dangMo || tinNhan.laTinNhanCuaToi
+          (dangMo && document.visibilityState === "visible") ||
+          tinNhan.laTinNhanCuaToi
             ? 0
             : (cuoc.soTinNhanChuaDoc || 0) + 1,
+        danhSachThanhVien: (cuoc.danhSachThanhVien || []).map(function (tv) {
+          return cungMa(tv.maNguoiDung, tinNhan.maNguoiGui) && tinNhan.ngayTao
+            ? { ...tv, thoiDiemDocDen: tinNhan.ngayTao }
+            : tv;
+        }),
       };
 
       return [
         capNhat,
-        ...cu.filter((c) => c.maCuocTroChuyen !== tinNhan.maCuocTroChuyen),
+        ...cu.filter((c) => !cungMa(c.maCuocTroChuyen, tinNhan.maCuocTroChuyen)),
       ];
     });
   }
@@ -1017,21 +1056,32 @@ function Chat() {
     });
   }
 
+  async function taiLaiMotCuoc(maCuoc) {
+    if (!maCuoc) {
+      return;
+    }
+
+    try {
+      const chiTiet = await layChiTietCuocTroChuyen(maCuoc);
+      capNhatCuocTrongDanhSach(chiTiet);
+    } catch {
+      taiDanhSach();
+    }
+  }
+
   useHub({
     ReceiveMessage: function (tinNhan) {
       if (!tinNhan?.maTinNhan) {
         return;
       }
 
-      const dangMo = tinNhan.maCuocTroChuyen === maDangChon;
+      const dangMo = cungMa(tinNhan.maCuocTroChuyen, maDangChon);
 
       if (dangMo) {
         themTinNhan(tinNhan);
 
         if (!tinNhan.laTinNhanCuaToi) {
-          danhDauCuocTroChuyenDaDoc(tinNhan.maCuocTroChuyen).catch(
-            function () {},
-          );
+          danhDauDaDocNeuDangXem(tinNhan.maCuocTroChuyen);
         }
       }
 
@@ -1056,12 +1106,98 @@ function Chat() {
       apDungCamXuc(duLieu.maTinNhan, duLieu.danhSachCamXuc);
     },
 
+    MessageRead: function (duLieu) {
+      const maCuoc = duLieu?.maCuocTroChuyen ?? duLieu?.MaCuocTroChuyen;
+      const maNguoiDoc = duLieu?.maNguoiDung ?? duLieu?.MaNguoiDung;
+      const thoiDiemDocDen = duLieu?.thoiDiemDocDen ?? duLieu?.ThoiDiemDocDen;
+
+      capNhatThoiDiemDocTrongDanhSach(maCuoc, maNguoiDoc, thoiDiemDocDen);
+    },
+
     NguoiDungDangNhap: function (duLieu) {
-      batNhap(duLieu?.maCuocTroChuyen);
+      batNhap(duLieu?.maCuocTroChuyen ?? duLieu?.MaCuocTroChuyen);
     },
 
     NguoiDungNgungNhap: function (duLieu) {
-      tatNhap(duLieu?.maCuocTroChuyen);
+      tatNhap(duLieu?.maCuocTroChuyen ?? duLieu?.MaCuocTroChuyen);
+    },
+
+    NguoiDungOnline: function (duLieu) {
+      const maNguoi = duLieu?.maNguoiDung ?? duLieu?.MaNguoiDung;
+      if (!maNguoi) {
+        return;
+      }
+
+      setNguoiOnline((cu) => ({
+        ...cu,
+        [String(maNguoi).toLowerCase()]: true,
+      }));
+    },
+
+    NguoiDungOffline: function (duLieu) {
+      const maNguoi = duLieu?.maNguoiDung ?? duLieu?.MaNguoiDung;
+      if (!maNguoi) {
+        return;
+      }
+
+      setNguoiOnline((cu) => ({
+        ...cu,
+        [String(maNguoi).toLowerCase()]: false,
+      }));
+    },
+
+    ConversationCreated: function (duLieu) {
+      const maCuoc = duLieu?.maCuocTroChuyen ?? duLieu?.MaCuocTroChuyen;
+      taiLaiMotCuoc(maCuoc);
+    },
+
+    ConversationUpdated: function (duLieu) {
+      const maCuoc = duLieu?.maCuocTroChuyen ?? duLieu?.MaCuocTroChuyen;
+      const tenMoi = duLieu?.tenCuocTroChuyen ?? duLieu?.TenCuocTroChuyen;
+      const ngayCapNhat = duLieu?.ngayCapNhat ?? duLieu?.NgayCapNhat;
+
+      if (!maCuoc || !tenMoi) {
+        return;
+      }
+
+      setDanhSachCuoc((cu) =>
+        cu.map((c) =>
+          cungMa(c.maCuocTroChuyen, maCuoc)
+            ? {
+                ...c,
+                tenCuocTroChuyen: tenMoi,
+                ngayCapNhat: ngayCapNhat || c.ngayCapNhat,
+              }
+            : c,
+        ),
+      );
+    },
+
+    MemberAdded: function (duLieu) {
+      const maCuoc = duLieu?.maCuocTroChuyen ?? duLieu?.MaCuocTroChuyen;
+      taiLaiMotCuoc(maCuoc);
+    },
+
+    MemberRemoved: function (duLieu) {
+      const maCuoc = duLieu?.maCuocTroChuyen ?? duLieu?.MaCuocTroChuyen;
+      const maNguoiBiXoa = duLieu?.maNguoiDung ?? duLieu?.MaNguoiDung;
+
+      if (!maCuoc) {
+        return;
+      }
+
+      if (cungMa(maNguoiBiXoa, maToi)) {
+        setDanhSachCuoc((cu) =>
+          cu.filter((c) => !cungMa(c.maCuocTroChuyen, maCuoc)),
+        );
+        if (cungMa(maDangChon, maCuoc)) {
+          setMaDangChon(null);
+          setMoThongTinNhom(false);
+        }
+        return;
+      }
+
+      taiLaiMotCuoc(maCuoc);
     },
   });
 
@@ -1224,15 +1360,68 @@ function Chat() {
   }
 
   function xuLyChonCuocMoi(cuoc) {
-    setDanhSachCuoc((cu) =>
-      cu.some((c) => c.maCuocTroChuyen === cuoc.maCuocTroChuyen)
-        ? cu
-        : [cuoc, ...cu],
-    );
-
+    capNhatCuocTrongDanhSach(cuoc);
     setMaDangChon(cuoc.maCuocTroChuyen);
     setMoModalMoi(false);
   }
+
+  function xuLyRoiNhomThanhCong(maCuoc) {
+    setDanhSachCuoc((cu) =>
+      cu.filter((c) => !cungMa(c.maCuocTroChuyen, maCuoc)),
+    );
+    if (cungMa(maDangChon, maCuoc)) {
+      setMaDangChon(null);
+    }
+    setMoThongTinNhom(false);
+  }
+
+  const nguoiDaDocTheoTin = useMemo(
+    function () {
+      const banDo = {};
+      const thanhViens = cuocDangChon?.danhSachThanhVien || [];
+
+      if (!tinNhans.length || !thanhViens.length) {
+        return banDo;
+      }
+
+      thanhViens.forEach(function (tv) {
+        if (cungMa(tv.maNguoiDung, maToi) || !tv.thoiDiemDocDen) {
+          return;
+        }
+
+        const mocDoc = docThoiDiem(tv.thoiDiemDocDen)?.getTime();
+        if (!mocDoc) {
+          return;
+        }
+
+        for (let i = tinNhans.length - 1; i >= 0; i--) {
+          const tin = tinNhans[i];
+          const mocTin = docThoiDiem(tin.ngayTao)?.getTime() || 0;
+
+          if (mocTin <= mocDoc) {
+            if (!cungMa(tin.maNguoiGui, tv.maNguoiDung)) {
+              banDo[tin.maTinNhan] = [...(banDo[tin.maTinNhan] || []), tv];
+            }
+            break;
+          }
+        }
+      });
+
+      return banDo;
+    },
+    [cuocDangChon, tinNhans, maToi],
+  );
+
+  const doiTacOnline = Boolean(
+    cuocDangChon?.loaiCuocTroChuyen === "ca_nhan" &&
+      cuocDangChon?.nguoiConLai?.maNguoiDung &&
+      nguoiOnline[String(cuocDangChon.nguoiConLai.maNguoiDung).toLowerCase()],
+  );
+  const hoSoDoiTacUrl =
+    cuocDangChon?.loaiCuocTroChuyen === "ca_nhan" &&
+    cuocDangChon?.nguoiConLai?.tenDangNhap
+      ? `/ho-so/${encodeURIComponent(cuocDangChon.nguoiConLai.tenDangNhap)}`
+      : null;
 
   function xuLyXemAnhTinNhan(danhSachTep, viTri) {
     setAnhXem({
@@ -1346,11 +1535,23 @@ function Chat() {
                     />
                   )}
 
-                  <Avatar
-                    src={anhHienThi(cuoc)}
-                    name={tenHienThi(cuoc)}
-                    size="h-11 w-11"
-                  />
+                  <div className="relative shrink-0">
+                    <Avatar
+                      src={anhHienThi(cuoc)}
+                      name={tenHienThi(cuoc)}
+                      size="h-11 w-11"
+                    />
+                    {cuoc.loaiCuocTroChuyen === "ca_nhan" &&
+                      cuoc.nguoiConLai?.maNguoiDung &&
+                      nguoiOnline[
+                        String(cuoc.nguoiConLai.maNguoiDung).toLowerCase()
+                      ] && (
+                        <span
+                          title="Đang hoạt động"
+                          className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-surface-card"
+                        />
+                      )}
+                  </div>
 
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-bold text-ink-primary">
@@ -1453,25 +1654,74 @@ function Chat() {
                   <ChevronLeft size={22} aria-hidden="true" />
                 </button>
 
-                <Avatar
-                  src={anhHienThi(cuocDangChon)}
-                  name={tenHienThi(cuocDangChon)}
-                  size="h-10 w-10"
-                />
+                {hoSoDoiTacUrl ? (
+                  <Link
+                    to={hoSoDoiTacUrl}
+                    className="flex min-w-0 flex-1 items-center gap-3 rounded-xl transition hover:opacity-85"
+                  >
+                    <div className="relative shrink-0">
+                      <Avatar
+                        src={anhHienThi(cuocDangChon)}
+                        name={tenHienThi(cuocDangChon)}
+                        size="h-10 w-10"
+                      />
+                      {doiTacOnline && (
+                        <span
+                          title="Đang hoạt động"
+                          className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-surface-card"
+                        />
+                      )}
+                    </div>
 
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-bold text-ink-primary">
-                    {tenHienThi(cuocDangChon)}
-                  </p>
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-bold text-ink-primary">
+                        {tenHienThi(cuocDangChon)}
+                      </p>
 
-                  <p className="truncate text-xs text-ink-subtle">
-                    {dangNhap[maDangChon]
-                      ? "Đang nhập..."
-                      : laNhom
-                        ? `${cuocDangChon.soThanhVien} thành viên`
-                        : `@${cuocDangChon.nguoiConLai?.tenDangNhap || ""}`}
-                  </p>
-                </div>
+                      <p className="truncate text-xs text-ink-subtle">
+                        {dangNhap[maDangChon]
+                          ? "Đang nhập..."
+                          : doiTacOnline
+                            ? "Đang hoạt động"
+                            : `@${cuocDangChon.nguoiConLai?.tenDangNhap || ""}`}
+                      </p>
+                    </div>
+                  </Link>
+                ) : (
+                  <>
+                    <Avatar
+                      src={anhHienThi(cuocDangChon)}
+                      name={tenHienThi(cuocDangChon)}
+                      size="h-10 w-10"
+                    />
+
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-bold text-ink-primary">
+                        {tenHienThi(cuocDangChon)}
+                      </p>
+
+                      <p className="truncate text-xs text-ink-subtle">
+                        {dangNhap[maDangChon]
+                          ? "Đang nhập..."
+                          : `${cuocDangChon.soThanhVien} thành viên`}
+                      </p>
+                    </div>
+
+                    {laNhom && (
+                      <button
+                        type="button"
+                        onClick={function () {
+                          setMoThongTinNhom(true);
+                        }}
+                        aria-label="Thông tin nhóm"
+                        title="Thông tin nhóm"
+                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink-muted transition hover:bg-surface-hover hover:text-ink-primary"
+                      >
+                        <Users size={18} aria-hidden="true" />
+                      </button>
+                    )}
+                  </>
+                )}
               </div>
 
               {/* Tin nhắn */}
@@ -1518,14 +1768,35 @@ function Chat() {
                 )}
 
                 {tinNhans.map(function (tinNhan, i) {
+                  const tinTruoc = tinNhans[i - 1];
+                  const tinSau = tinNhans[i + 1];
+                  const thoiGianTin = docThoiDiem(tinNhan.ngayTao)?.getTime() || 0;
+                  const thoiGianTruoc =
+                    docThoiDiem(tinTruoc?.ngayTao)?.getTime() || 0;
+                  const thoiGianSau =
+                    docThoiDiem(tinSau?.ngayTao)?.getTime() || 0;
+
+                  const cungNguoiTruoc =
+                    Boolean(tinTruoc) &&
+                    cungMa(tinTruoc.maNguoiGui, tinNhan.maNguoiGui) &&
+                    thoiGianTin - thoiGianTruoc <= KHOANG_GOP_TIN_MS;
+
+                  const cungNguoiSau =
+                    Boolean(tinSau) &&
+                    cungMa(tinSau.maNguoiGui, tinNhan.maNguoiGui) &&
+                    thoiGianSau - thoiGianTin <= KHOANG_GOP_TIN_MS;
+
                   return (
                     <BongBongTin
                       key={tinNhan.maTinNhan}
                       tinNhan={tinNhan}
                       hienTenNguoiGui={
-                        laNhom &&
-                        tinNhans[i - 1]?.maNguoiGui !== tinNhan.maNguoiGui
+                        laNhom && !tinNhan.laTinNhanCuaToi && !cungNguoiTruoc
                       }
+                      laTinCuoiCum={!cungNguoiSau}
+                      laTinCuoiCuaCuoc={i === tinNhans.length - 1}
+                      nguoiDaDoc={nguoiDaDocTheoTin[tinNhan.maTinNhan] || []}
+                      nguoiDungToi={nguoiDung}
                       maToi={maToi}
                       noiBat={maTinNoiBat === tinNhan.maTinNhan}
                       onThuHoi={xuLyThuHoi}
@@ -1720,11 +1991,26 @@ function Chat() {
 
       {/* Modal tạo cuộc trò chuyện mới */}
       {moModalMoi && (
-        <ModalChatMoi
+        <ModalTaoChat
+          maToi={maToi}
           onDong={function () {
             setMoModalMoi(false);
           }}
           onChon={xuLyChonCuocMoi}
+        />
+      )}
+
+      {/* Modal thông tin & quản lý nhóm */}
+      {moThongTinNhom && cuocDangChon && laNhom && (
+        <ModalThongTinNhom
+          cuocTroChuyen={cuocDangChon}
+          maToi={maToi}
+          nguoiOnline={nguoiOnline}
+          onDong={function () {
+            setMoThongTinNhom(false);
+          }}
+          onCapNhatCuoc={capNhatCuocTrongDanhSach}
+          onRoiNhom={xuLyRoiNhomThanhCong}
         />
       )}
 

@@ -1,4 +1,4 @@
-﻿namespace MurMur.API.DTOs.CuocTroChuyen;
+namespace MurMur.API.DTOs.CuocTroChuyen;
 
 public class ThanhVienCuocTroChuyenDTO
 {
@@ -14,5 +14,9 @@ public class ThanhVienCuocTroChuyenDTO
 
     public DateTime NgayThamGia { get; set; }
 
+    public DateTime? ThoiDiemDocDen { get; set; }
+
     public bool LaThanhVien { get; set; }
+
+    public bool DangTrucTuyen { get; set; }
 }

@@ -1,4 +1,4 @@
-﻿using MurMur.API.DTOs.NguoiDung;
+using MurMur.API.DTOs.NguoiDung;
 
 namespace MurMur.API.DTOs.BinhLuan;
 
@@ -17,6 +17,8 @@ public class BinhLuanResponseDTO
     public DateTime NgayTao { get; set; }
 
     public NguoiDungDTO NguoiBinhLuan { get; set; } = new();
+
+    public List<CamXucBinhLuanNhomDTO> DanhSachCamXuc { get; set; } = new();
 
     public List<BinhLuanResponseDTO> CacCauTraLoi { get; set; } = new();
 }

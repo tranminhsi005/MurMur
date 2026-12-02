@@ -1,4 +1,4 @@
-﻿using System.IdentityModel.Tokens.Jwt;
+using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -153,6 +153,40 @@ public class BaiVietTuongTacController : ControllerBase
                 huyBo);
 
             return NoContent();
+        }
+        catch (NgoaiLeNghiepVu loi)
+        {
+            return TraLoiLoiNghiepVu(loi);
+        }
+    }
+
+    // =====================================================
+    // 4B. THA / DOI / GO CAM XUC BINH LUAN
+    // PUT /api/binh-luan/{maBinhLuan}/cam-xuc
+    // =====================================================
+
+    [HttpPut("binh-luan/{maBinhLuan:guid}/cam-xuc")]
+    [Authorize]
+    public async Task<IActionResult> CapNhatCamXucBinhLuan(
+        Guid maBinhLuan,
+        [FromBody] CapNhatCamXucBinhLuanDTO duLieu,
+        CancellationToken huyBo)
+    {
+        if (!ThuLayMaNguoiDung(out var maNguoiDung))
+        {
+            return Unauthorized();
+        }
+
+        try
+        {
+            var ketQua = await _dichVuTuongTac
+                .CapNhatCamXucBinhLuanAsync(
+                    maNguoiDung,
+                    maBinhLuan,
+                    duLieu,
+                    huyBo);
+
+            return Ok(ketQua);
         }
         catch (NgoaiLeNghiepVu loi)
         {

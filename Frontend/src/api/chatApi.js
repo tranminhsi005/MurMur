@@ -21,6 +21,57 @@ export async function taoCuocTroChuyenCaNhan(maNguoiDungDoiThoai) {
   return response.data;
 }
 
+export async function taoNhomChat(tenCuocTroChuyen, danhSachMaNguoiDung) {
+  const response = await axiosClient.post("/cuoc-tro-chuyen/nhom", {
+    tenCuocTroChuyen,
+    danhSachMaNguoiDung,
+  });
+
+  return response.data;
+}
+
+export async function layChiTietCuocTroChuyen(maCuocTroChuyen, signal) {
+  const response = await axiosClient.get(`/cuoc-tro-chuyen/${maCuocTroChuyen}`, {
+    signal,
+  });
+
+  return response.data;
+}
+
+export async function themThanhVienNhom(maCuocTroChuyen, danhSachMaNguoiDung) {
+  const response = await axiosClient.post(
+    `/cuoc-tro-chuyen/${maCuocTroChuyen}/thanh-vien`,
+    { danhSachMaNguoiDung },
+  );
+
+  return response.data;
+}
+
+export async function xoaThanhVienNhom(maCuocTroChuyen, maNguoiDungBiXoa) {
+  const response = await axiosClient.delete(
+    `/cuoc-tro-chuyen/${maCuocTroChuyen}/thanh-vien/${maNguoiDungBiXoa}`,
+  );
+
+  return response.data;
+}
+
+export async function roiNhomChat(maCuocTroChuyen) {
+  const response = await axiosClient.post(
+    `/cuoc-tro-chuyen/${maCuocTroChuyen}/roi-nhom`,
+  );
+
+  return response.data;
+}
+
+export async function capNhatThongTinNhom(maCuocTroChuyen, tenCuocTroChuyen) {
+  const response = await axiosClient.put(
+    `/cuoc-tro-chuyen/${maCuocTroChuyen}/thong-tin`,
+    { tenCuocTroChuyen },
+  );
+
+  return response.data;
+}
+
 export async function danhDauCuocTroChuyenDaDoc(maCuocTroChuyen) {
   const response = await axiosClient.put(
     `/cuoc-tro-chuyen/${maCuocTroChuyen}/da-doc`,

@@ -1,6 +1,7 @@
-﻿
+
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using MurMur.API.Data;
 using MurMur.API.DTOs.TheoDoi;
 using MurMur.API.Helpers;
@@ -13,15 +14,21 @@ public class DichVuTheoDoi : IDichVuTheoDoi
 {
     private readonly AppDbContext _coSoDuLieu;
     private readonly IDichVuLuuTru _dichVuLuuTru;
+    private readonly IDichVuThongBao _dichVuThongBao;
+    private readonly ILogger<DichVuTheoDoi> _logger;
 
     private const int KichThuocTrangToiDa = 30;
 
     public DichVuTheoDoi(
         AppDbContext coSoDuLieu,
-        IDichVuLuuTru dichVuLuuTru)
+        IDichVuLuuTru dichVuLuuTru,
+        IDichVuThongBao dichVuThongBao,
+        ILogger<DichVuTheoDoi> logger)
     {
         _coSoDuLieu = coSoDuLieu;
         _dichVuLuuTru = dichVuLuuTru;
+        _dichVuThongBao = dichVuThongBao;
+        _logger = logger;
     }
 
     // =====================================================
@@ -59,6 +66,8 @@ public class DichVuTheoDoi : IDichVuTheoDoi
                     x.MaNguoiDuocTheoDoi == nguoiDuocTheoDoi.MaNguoiDung,
                 huyBo);
 
+        var daTaoMoi = false;
+
         if (!daTheoDoi)
         {
             var luotTheoDoi = new LuotTheoDoi
@@ -73,6 +82,7 @@ public class DichVuTheoDoi : IDichVuTheoDoi
             try
             {
                 await _coSoDuLieu.SaveChangesAsync(huyBo);
+                daTaoMoi = true;
             }
             catch (DbUpdateException)
             {
@@ -93,6 +103,26 @@ public class DichVuTheoDoi : IDichVuTheoDoi
                 {
                     throw;
                 }
+            }
+        }
+
+        if (daTaoMoi)
+        {
+            try
+            {
+                await _dichVuThongBao.TaoThongBaoAsync(
+                    nguoiDuocTheoDoi.MaNguoiDung,
+                    maNguoiTheoDoi,
+                    "theo_doi",
+                    huyBo: huyBo);
+            }
+            catch (Exception loi) when (loi is not OperationCanceledException || !huyBo.IsCancellationRequested)
+            {
+                _logger.LogWarning(
+                    loi,
+                    "Không thể tạo thông báo theo dõi từ {MaNguoiTheoDoi} đến {MaNguoiDuocTheoDoi}.",
+                    maNguoiTheoDoi,
+                    nguoiDuocTheoDoi.MaNguoiDung);
             }
         }
 

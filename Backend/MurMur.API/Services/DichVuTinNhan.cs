@@ -1,4 +1,3 @@
-﻿using System.Globalization;
 using System.Text;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.SignalR;
@@ -159,6 +158,19 @@ public class DichVuTinNhan : IDichVuTinNhan
 
             cuocTroChuyen.NgayCapNhat = thoiGianHienTai;
             _coSoDuLieu.TinNhans.Add(tinNhan);
+
+            var thanhVienNguoiGui = await _coSoDuLieu.ThanhVienCuocTroChuyens
+                .SingleOrDefaultAsync(
+                    x =>
+                        x.MaCuocTroChuyen == maCuocTroChuyen &&
+                        x.MaNguoiDung == maNguoiDung &&
+                        x.ThoiDiemRoi == null,
+                    huyBo);
+
+            if (thanhVienNguoiGui != null)
+            {
+                thanhVienNguoiGui.ThoiDiemDocDen = thoiGianHienTai;
+            }
 
             for (var i = 0; i < danhSachTepDaTaiLen.Count; i++)
             {
@@ -354,7 +366,7 @@ public class DichVuTinNhan : IDichVuTinNhan
 
         var bieuTuong = (duLieu.BieuTuong ?? string.Empty).Trim();
 
-        if (!LaMotBieuTuongCamXucHopLe(bieuTuong))
+        if (!KiemTraBieuTuongCamXuc.LaMotBieuTuongCamXucHopLe(bieuTuong))
         {
             throw new NgoaiLeNghiepVu(
                 StatusCodes.Status400BadRequest,
@@ -682,49 +694,7 @@ public class DichVuTinNhan : IDichVuTinNhan
     }
 
     // =====================================================
-    // 12. KIEM TRA MOT EMOJI / GRAPHEME
-    // =====================================================
-
-    private static bool LaMotBieuTuongCamXucHopLe(string bieuTuong)
-    {
-        if (string.IsNullOrWhiteSpace(bieuTuong))
-        {
-            return false;
-        }
-
-        // Một grapheme có thể gồm nhiều Unicode Rune, ví dụ emoji có màu da,
-        // cờ quốc gia hoặc chuỗi emoji nối bằng Zero Width Joiner.
-        var viTriGrapheme = StringInfo.ParseCombiningCharacters(bieuTuong);
-
-        if (viTriGrapheme.Length != 1)
-        {
-            return false;
-        }
-
-        var coMaEmoji = false;
-
-        foreach (var rune in bieuTuong.EnumerateRunes())
-        {
-            var ma = rune.Value;
-
-            if ((ma >= 0x1F000 && ma <= 0x1FAFF) ||
-                (ma >= 0x2600 && ma <= 0x27BF))
-            {
-                coMaEmoji = true;
-                break;
-            }
-        }
-
-        // Hỗ trợ keycap: 1️⃣, 2️⃣, #️⃣, *️⃣.
-        var laKeycap = bieuTuong.Contains('\u20E3') &&
-            (bieuTuong[0] == '#' || bieuTuong[0] == '*' ||
-             (bieuTuong[0] >= '0' && bieuTuong[0] <= '9'));
-
-        return coMaEmoji || laKeycap;
-    }
-
-    // =====================================================
-    // 13. DON FILE NEU GIAO DICH THAT BAI
+    // 12. DON FILE NEU GIAO DICH THAT BAI
     // =====================================================
 
     private async Task ThuXoaDanhSachTepAnToanAsync(

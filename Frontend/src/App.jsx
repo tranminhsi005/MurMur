@@ -16,6 +16,7 @@ import DangNhap from "./pages/xac-thuc/DangNhap";
 import DangKy from "./pages/xac-thuc/DangKy";
 
 import BangTin from "./pages/BangTin";
+import ChiTietBaiViet from "./pages/ChiTietBaiViet";
 import TimKiem from "./pages/TimKiem";
 import HoSo from "./pages/HoSo";
 
@@ -98,6 +99,7 @@ function App() {
             }
           >
             <Route path="/bang-tin" element={<BangTin />} />
+            <Route path="/bai-viet/:maBaiViet" element={<ChiTietBaiViet />} />
             <Route path="/tim-kiem" element={<TimKiem />} />
             <Route path="/ho-so" element={<DieuHuongHoSoCuaToi />} />
             <Route path="/ho-so/:tenDangNhap" element={<HoSo />} />

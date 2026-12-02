@@ -24,7 +24,14 @@ import ChiaSeModal from "./ChiaSeModal";
 import CarouselAnh from "./CarouselAnh";
 import XemAnhModal from "./XemAnhModal";
 
-function BaiVietCard({ baiViet, nguoiDung, onCapNhat, onXoa }) {
+function BaiVietCard({
+  baiViet,
+  nguoiDung,
+  macDinhMoBinhLuan = false,
+  maBinhLuanNoiBat = null,
+  onCapNhat,
+  onXoa,
+}) {
   const [daThich, setDaThich] = useState(baiViet.daThich);
   const [soLuotThich, setSoLuotThich] = useState(baiViet.soLuotThich);
   const [soBinhLuan, setSoBinhLuan] = useState(baiViet.soBinhLuan);
@@ -34,7 +41,7 @@ function BaiVietCard({ baiViet, nguoiDung, onCapNhat, onXoa }) {
   const [dangThich, setDangThich] = useState(false);
   const [dangXoaBaiViet, setDangXoaBaiViet] = useState(false);
 
-  const [moBinhLuan, setMoBinhLuan] = useState(false);
+  const [moBinhLuan, setMoBinhLuan] = useState(Boolean(macDinhMoBinhLuan));
   const [moSuaBaiViet, setMoSuaBaiViet] = useState(false);
   const [moChiaSe, setMoChiaSe] = useState(false);
   const [anhXemIndex, setAnhXemIndex] = useState(null);
@@ -162,6 +169,12 @@ function BaiVietCard({ baiViet, nguoiDung, onCapNhat, onXoa }) {
         return soLuongCu + 1;
       });
     }
+
+    if (ketQua.loaiChiaSe === "xoa_chia_se_kem_noi_dung") {
+      setSoLuotChiaSe(function (soLuongCu) {
+        return Math.max(0, soLuongCu - 1);
+      });
+    }
   }
 
   const hoSoUrl = `/ho-so/${encodeURIComponent(nguoiDang.tenDangNhap || "")}`;
@@ -197,9 +210,12 @@ function BaiVietCard({ baiViet, nguoiDung, onCapNhat, onXoa }) {
               ·
             </span>
 
-            <span className="shrink-0 text-xs text-ink-subtle">
+            <Link
+              to={`/bai-viet/${baiViet.maBaiViet}`}
+              className="shrink-0 text-xs text-ink-subtle underline-offset-4 hover:text-ink-primary hover:underline"
+            >
               {thoiGianTuongDoi(baiViet.ngayTao)}
-            </span>
+            </Link>
 
             {/* Menu bài viết (Radix DropdownMenu hỗ trợ keyboard + click ngoài + Esc) */}
             {laChuBaiViet && (
@@ -396,6 +412,7 @@ function BaiVietCard({ baiViet, nguoiDung, onCapNhat, onXoa }) {
             <BinhLuanSection
               maBaiViet={baiViet.maBaiViet}
               nguoiDung={nguoiDung}
+              maBinhLuanNoiBat={maBinhLuanNoiBat}
               onSoBinhLuanThayDoi={function (chenhLech) {
                 setSoBinhLuan(function (soLuongCu) {
                   return Math.max(0, soLuongCu + chenhLech);

@@ -25,8 +25,10 @@ export async function taoBaiViet(duLieu, config = {}) {
 }
 
 // Lấy chi tiết bài viết.
-export async function layChiTietBaiViet(maBaiViet) {
-  const response = await axiosClient.get(`/bai-viet/${maBaiViet}`);
+export async function layChiTietBaiViet(maBaiViet, signal) {
+  const response = await axiosClient.get(`/bai-viet/${maBaiViet}`, {
+    signal,
+  });
 
   return response.data;
 }
@@ -111,6 +113,15 @@ export async function xoaBinhLuan(maBinhLuan) {
   return response.data;
 }
 
+// Thả / đổi / gỡ cảm xúc bình luận.
+export async function capNhatCamXucBinhLuan(maBinhLuan, bieuTuong) {
+  const response = await axiosClient.put(`/binh-luan/${maBinhLuan}/cam-xuc`, {
+    bieuTuong,
+  });
+
+  return response.data;
+}
+
 // ==========================================
 // CHIA SẺ
 // ==========================================
@@ -130,12 +141,14 @@ export async function layDanhSachChiaSe(
   maBaiViet,
   trang = 1,
   kichThuocTrang = 30,
+  signal,
 ) {
   const response = await axiosClient.get(`/bai-viet/${maBaiViet}/chia-se`, {
     params: {
       trang,
       kichThuocTrang,
     },
+    signal,
   });
 
   return response.data;

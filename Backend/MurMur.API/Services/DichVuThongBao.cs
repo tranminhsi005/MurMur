@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using MurMur.API.Data;
@@ -303,7 +303,7 @@ public class DichVuThongBao : IDichVuThongBao
             "thich_bai_viet" =>
                 maBaiViet != null && maBinhLuan == null && maLuotChiaSe == null,
 
-            "binh_luan_bai_viet" or "tra_loi_binh_luan" =>
+            "binh_luan_bai_viet" or "tra_loi_binh_luan" or "cam_xuc_binh_luan" =>
                 maBaiViet != null && maBinhLuan != null && maLuotChiaSe == null,
 
             "chia_se_bai_viet" =>
@@ -352,6 +352,7 @@ public class DichVuThongBao : IDichVuThongBao
             "thich_bai_viet" => "đã thích bài viết của bạn.",
             "binh_luan_bai_viet" => "đã bình luận bài viết của bạn.",
             "tra_loi_binh_luan" => "đã trả lời bình luận của bạn.",
+            "cam_xuc_binh_luan" => "đã bày tỏ cảm xúc về bình luận của bạn.",
             "chia_se_bai_viet" => "đã chia sẻ bài viết của bạn.",
             _ => "đã tương tác với bạn."
         };

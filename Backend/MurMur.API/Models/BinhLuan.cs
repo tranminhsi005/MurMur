@@ -1,4 +1,4 @@
-﻿namespace MurMur.API.Models;
+namespace MurMur.API.Models;
 
 public class BinhLuan
 {
@@ -16,5 +16,6 @@ public class BinhLuan
     public NguoiDung NguoiDung { get; set; } = null!;
     public BinhLuan? BinhLuanCha { get; set; }
     public ICollection<BinhLuan> CacBinhLuanCon { get; set; } = new List<BinhLuan>();
+    public ICollection<CamXucBinhLuan> CamXucBinhLuans { get; set; } = new List<CamXucBinhLuan>();
     public ICollection<ThongBao> ThongBaos { get; set; } = new List<ThongBao>();
 }

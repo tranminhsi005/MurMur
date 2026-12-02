@@ -43,6 +43,7 @@ const the = {
 };
 
 function layTieuDeTrang(pathname) {
+  if (pathname.startsWith("/bai-viet")) return "Bài viết";
   if (pathname.startsWith("/tim-kiem")) return "Tìm kiếm";
   if (pathname.startsWith("/thong-bao")) return "Thông báo";
   if (pathname.startsWith("/tin-nhan")) return "Tin nhắn";

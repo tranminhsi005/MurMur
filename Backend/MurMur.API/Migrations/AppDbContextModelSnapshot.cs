@@ -212,6 +212,42 @@ namespace MurMur.API.Migrations
                         });
                 });
 
+            modelBuilder.Entity("MurMur.API.Models.CamXucBinhLuan", b =>
+                {
+                    b.Property<Guid>("MaBinhLuan")
+                        .HasColumnType("uuid")
+                        .HasColumnName("ma_binh_luan");
+
+                    b.Property<Guid>("MaNguoiDung")
+                        .HasColumnType("uuid")
+                        .HasColumnName("ma_nguoi_dung");
+
+                    b.Property<string>("BieuTuong")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("bieu_tuong");
+
+                    b.Property<DateTime>("NgayTao")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ngay_tao")
+                        .HasDefaultValueSql("now()");
+
+                    b.HasKey("MaBinhLuan", "MaNguoiDung")
+                        .HasName("pk_cam_xuc_binh_luan");
+
+                    b.HasIndex("MaBinhLuan")
+                        .HasDatabaseName("ix_cam_xuc_binh_luan_ma_binh_luan");
+
+                    b.HasIndex("MaNguoiDung");
+
+                    b.ToTable("cam_xuc_binh_luan", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_cam_xuc_binh_luan_bieu_tuong", "CHAR_LENGTH(BTRIM(bieu_tuong)) > 0");
+                        });
+                });
+
             modelBuilder.Entity("MurMur.API.Models.CamXucTinNhan", b =>
                 {
                     b.Property<Guid>("MaTinNhan")
@@ -542,7 +578,8 @@ namespace MurMur.API.Migrations
 
                     b.Property<string>("BieuTuong")
                         .IsRequired()
-                        .HasColumnType("text");
+                        .HasColumnType("text")
+                        .HasColumnName("bieu_tuong");
 
                     b.Property<Guid>("MaBaiViet")
                         .HasColumnType("uuid")
@@ -791,8 +828,8 @@ namespace MurMur.API.Migrations
                         .HasColumnName("ngay_tao")
                         .HasDefaultValueSql("now()");
 
-                    b.Property<short>("ThuTuHienThi")
-                        .HasColumnType("smallint")
+                    b.Property<int>("ThuTuHienThi")
+                        .HasColumnType("integer")
                         .HasColumnName("thu_tu_hien_thi");
 
                     b.HasKey("MaTepTinNhan");
@@ -933,7 +970,7 @@ namespace MurMur.API.Migrations
                         {
                             t.HasCheckConstraint("ck_thong_bao_khong_tu_thong_bao", "ma_nguoi_nhan <> ma_nguoi_thuc_hien");
 
-                            t.HasCheckConstraint("ck_thong_bao_loai_va_doi_tuong", "(loai_thong_bao = 'theo_doi' AND ma_bai_viet IS NULL AND ma_binh_luan IS NULL AND ma_luot_chia_se IS NULL) OR (loai_thong_bao = 'thich_bai_viet' AND ma_bai_viet IS NOT NULL AND ma_binh_luan IS NULL AND ma_luot_chia_se IS NULL) OR (loai_thong_bao IN ('binh_luan_bai_viet', 'tra_loi_binh_luan') AND ma_bai_viet IS NOT NULL AND ma_binh_luan IS NOT NULL AND ma_luot_chia_se IS NULL) OR (loai_thong_bao = 'chia_se_bai_viet' AND ma_bai_viet IS NOT NULL AND ma_binh_luan IS NULL AND ma_luot_chia_se IS NOT NULL)");
+                            t.HasCheckConstraint("ck_thong_bao_loai_va_doi_tuong", "(loai_thong_bao = 'theo_doi' AND ma_bai_viet IS NULL AND ma_binh_luan IS NULL AND ma_luot_chia_se IS NULL) OR (loai_thong_bao = 'thich_bai_viet' AND ma_bai_viet IS NOT NULL AND ma_binh_luan IS NULL AND ma_luot_chia_se IS NULL) OR (loai_thong_bao IN ('binh_luan_bai_viet', 'tra_loi_binh_luan', 'cam_xuc_binh_luan') AND ma_bai_viet IS NOT NULL AND ma_binh_luan IS NOT NULL AND ma_luot_chia_se IS NULL) OR (loai_thong_bao = 'chia_se_bai_viet' AND ma_bai_viet IS NOT NULL AND ma_binh_luan IS NULL AND ma_luot_chia_se IS NOT NULL)");
                         });
                 });
 
@@ -1052,6 +1089,27 @@ namespace MurMur.API.Migrations
                     b.Navigation("BaiViet");
 
                     b.Navigation("BinhLuanCha");
+
+                    b.Navigation("NguoiDung");
+                });
+
+            modelBuilder.Entity("MurMur.API.Models.CamXucBinhLuan", b =>
+                {
+                    b.HasOne("MurMur.API.Models.BinhLuan", "BinhLuan")
+                        .WithMany("CamXucBinhLuans")
+                        .HasForeignKey("MaBinhLuan")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_cam_xuc_binh_luan_binh_luan");
+
+                    b.HasOne("MurMur.API.Models.NguoiDung", "NguoiDung")
+                        .WithMany("CamXucBinhLuans")
+                        .HasForeignKey("MaNguoiDung")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_cam_xuc_binh_luan_nguoi_dung");
+
+                    b.Navigation("BinhLuan");
 
                     b.Navigation("NguoiDung");
                 });
@@ -1347,6 +1405,8 @@ namespace MurMur.API.Migrations
                 {
                     b.Navigation("CacBinhLuanCon");
 
+                    b.Navigation("CamXucBinhLuans");
+
                     b.Navigation("ThongBaos");
                 });
 
@@ -1374,6 +1434,8 @@ namespace MurMur.API.Migrations
                     b.Navigation("BaiViets");
 
                     b.Navigation("BinhLuans");
+
+                    b.Navigation("CamXucBinhLuans");
 
                     b.Navigation("CuocTroChuyenThuHai");
 

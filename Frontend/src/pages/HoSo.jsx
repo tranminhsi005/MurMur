@@ -27,6 +27,7 @@ import AlertBanner from "../components/common/AlertBanner";
 import EmptyState from "../components/common/EmptyState";
 import Toast from "../components/common/Toast";
 import BaiVietCard from "../components/bai-viet/BaiVietCard";
+import XemAnhModal from "../components/bai-viet/XemAnhModal";
 import NutTheoDoi from "../components/nguoi-dung/NutTheoDoi";
 import DanhSachTheoDoiModal from "../components/nguoi-dung/DanhSachTheoDoiModal";
 import ChinhSuaHoSoModal from "../components/ho-so/ChinhSuaHoSoModal";
@@ -148,6 +149,7 @@ function HoSo() {
 
   const [moSuaHoSo, setMoSuaHoSo] = useState(false);
   const [loaiDanhSach, setLoaiDanhSach] = useState(null);
+  const [anhPhongTo, setAnhPhongTo] = useState(null);
 
   const inputAvatarRef = useRef(null);
   const inputAnhBiaRef = useRef(null);
@@ -548,17 +550,34 @@ function HoSo() {
             <section className="relative">
               <div className="relative h-44 overflow-hidden bg-surface-subtle md:h-60">
                 {hoSo.anhBiaUrl ? (
-                  <img
-                    src={hoSo.anhBiaUrl}
-                    alt={`Ảnh bìa của ${hoSo.hoTen}`}
-                    className="h-full w-full object-cover transition duration-700 hover:scale-[1.03]"
-                  />
+                  <button
+                    type="button"
+                    onClick={function () {
+                      setAnhPhongTo({
+                        danhSachAnh: [
+                          {
+                            maAnhBaiViet: `bia-${hoSo.maNguoiDung}`,
+                            duongDanAnh: hoSo.anhBiaUrl,
+                          },
+                        ],
+                        viTriBanDau: 0,
+                      });
+                    }}
+                    aria-label="Xem ảnh bìa phóng to"
+                    className="block h-full w-full cursor-zoom-in focus-visible:outline-none"
+                  >
+                    <img
+                      src={hoSo.anhBiaUrl}
+                      alt={`Ảnh bìa của ${hoSo.hoTen}`}
+                      className="h-full w-full object-cover transition duration-700 hover:scale-[1.03]"
+                    />
+                  </button>
                 ) : (
                   <div className="cover-animated h-full w-full" />
                 )}
 
                 {laTaiKhoanCuaToi && (
-                  <div className="absolute bottom-3 right-3 flex items-center gap-2">
+                  <div className="absolute bottom-3 right-3 z-10 flex items-center gap-2">
                     <input
                       ref={inputAnhBiaRef}
                       type="file"
@@ -615,13 +634,39 @@ function HoSo() {
             <section className="border-b border-border-subtle px-4 pb-6 sm:px-5">
               <div className="flex items-end justify-between gap-3">
                 {/* AVATAR */}
-                <div className="relative -mt-14">
-                  <Avatar
-                    src={hoSo.anhDaiDienUrl}
-                    name={hoSo.hoTen}
-                    size="h-28 w-28"
-                    className="animate-pop border-4 border-surface-card shadow-md"
-                  />
+                <div className="relative z-10 -mt-14">
+                  {hoSo.anhDaiDienUrl ? (
+                    <button
+                      type="button"
+                      onClick={function () {
+                        setAnhPhongTo({
+                          danhSachAnh: [
+                            {
+                              maAnhBaiViet: `avatar-${hoSo.maNguoiDung}`,
+                              duongDanAnh: hoSo.anhDaiDienUrl,
+                            },
+                          ],
+                          viTriBanDau: 0,
+                        });
+                      }}
+                      aria-label="Xem ảnh đại diện phóng to"
+                      className="block cursor-zoom-in rounded-full transition hover:opacity-95 focus-visible:outline-none"
+                    >
+                      <Avatar
+                        src={hoSo.anhDaiDienUrl}
+                        name={hoSo.hoTen}
+                        size="h-28 w-28"
+                        className="animate-pop border-4 border-surface-card shadow-md"
+                      />
+                    </button>
+                  ) : (
+                    <Avatar
+                      src={hoSo.anhDaiDienUrl}
+                      name={hoSo.hoTen}
+                      size="h-28 w-28"
+                      className="animate-pop border-4 border-surface-card shadow-md"
+                    />
+                  )}
 
                   {laTaiKhoanCuaToi && (
                     <>
@@ -693,7 +738,7 @@ function HoSo() {
                         type="button"
                         onClick={function () {
                           navigate(
-                            `/chat?nguoiDung=${encodeURIComponent(hoSo.maNguoiDung)}`,
+                            `/tin-nhan?nguoiDung=${encodeURIComponent(hoSo.maNguoiDung)}`,
                           );
                         }}
                         className="flex min-h-10 items-center gap-2 rounded-xl bg-accent-solid px-4 py-2 text-sm font-semibold text-on-accent transition hover:bg-accent-hover"
@@ -949,6 +994,16 @@ function HoSo() {
           nguoiDung={nguoiDung}
           onDong={function () {
             setLoaiDanhSach(null);
+          }}
+        />
+      )}
+
+      {anhPhongTo && (
+        <XemAnhModal
+          danhSachAnh={anhPhongTo.danhSachAnh}
+          viTriBanDau={anhPhongTo.viTriBanDau}
+          onDong={function () {
+            setAnhPhongTo(null);
           }}
         />
       )}

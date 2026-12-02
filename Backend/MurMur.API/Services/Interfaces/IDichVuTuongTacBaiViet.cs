@@ -1,4 +1,4 @@
-﻿using MurMur.API.DTOs.BaiViet;
+using MurMur.API.DTOs.BaiViet;
 using MurMur.API.DTOs.BinhLuan;
 using MurMur.API.DTOs.ChiaSe;
 
@@ -29,6 +29,12 @@ public interface IDichVuTuongTacBaiViet
     Task XoaBinhLuanAsync(
         Guid maNguoiDung,
         Guid maBinhLuan,
+        CancellationToken huyBo = default);
+
+    Task<BinhLuanResponseDTO> CapNhatCamXucBinhLuanAsync(
+        Guid maNguoiDung,
+        Guid maBinhLuan,
+        CapNhatCamXucBinhLuanDTO duLieu,
         CancellationToken huyBo = default);
 
     // Lượt thích

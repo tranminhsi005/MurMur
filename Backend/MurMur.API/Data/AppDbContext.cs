@@ -15,6 +15,7 @@ public class AppDbContext : DbContext
     public DbSet<BaiViet> BaiViets { get; set; }
     public DbSet<AnhBaiViet> AnhBaiViets { get; set; }
     public DbSet<BinhLuan> BinhLuans { get; set; }
+    public DbSet<CamXucBinhLuan> CamXucBinhLuans { get; set; }
     public DbSet<LuotThichBaiViet> LuotThichBaiViets { get; set; }
     public DbSet<LuotChiaSeBaiViet> LuotChiaSeBaiViets { get; set; }
     public DbSet<LuotTheoDoi> LuotTheoDois { get; set; }
@@ -42,6 +43,7 @@ public class AppDbContext : DbContext
         CauHinhBaiViet(moHinh);
         CauHinhAnhBaiViet(moHinh);
         CauHinhBinhLuan(moHinh);
+        CauHinhCamXucBinhLuan(moHinh);
         CauHinhLuotThich(moHinh);
         CauHinhLuotChiaSe(moHinh);
         CauHinhLuotTheoDoi(moHinh);
@@ -153,6 +155,59 @@ public class AppDbContext : DbContext
         e.HasOne(x => x.BinhLuanCha).WithMany(x => x.CacBinhLuanCon).HasForeignKey(x => new { x.MaBinhLuanCha, x.MaBaiViet }).HasPrincipalKey(x => new { x.MaBinhLuan, x.MaBaiViet }).OnDelete(DeleteBehavior.Cascade).HasConstraintName("fk_binh_luan_binh_luan_cha_cung_bai_viet");
         e.HasIndex(x => new { x.MaBaiViet, x.NgayTao }).HasDatabaseName("ix_binh_luan_bai_viet_ngay_tao").HasFilter("da_xoa = FALSE");
         e.HasIndex(x => x.MaBinhLuanCha).HasDatabaseName("ix_binh_luan_binh_luan_cha").HasFilter("ma_binh_luan_cha IS NOT NULL");
+    }
+
+    private static void CauHinhCamXucBinhLuan(ModelBuilder moHinh)
+    {
+        var e = moHinh.Entity<CamXucBinhLuan>();
+
+        e.ToTable("cam_xuc_binh_luan", t =>
+        {
+            t.HasCheckConstraint(
+                "ck_cam_xuc_binh_luan_bieu_tuong",
+                "CHAR_LENGTH(BTRIM(bieu_tuong)) > 0"
+            );
+        });
+
+        e.HasKey(x => new
+        {
+            x.MaBinhLuan,
+            x.MaNguoiDung
+        })
+            .HasName("pk_cam_xuc_binh_luan");
+
+        e.Property(x => x.MaBinhLuan)
+            .HasColumnName("ma_binh_luan")
+            .HasColumnType("uuid");
+
+        e.Property(x => x.MaNguoiDung)
+            .HasColumnName("ma_nguoi_dung")
+            .HasColumnType("uuid");
+
+        e.Property(x => x.BieuTuong)
+            .HasColumnName("bieu_tuong")
+            .HasMaxLength(16)
+            .IsRequired();
+
+        e.Property(x => x.NgayTao)
+            .HasColumnName("ngay_tao")
+            .HasColumnType("timestamp with time zone")
+            .HasDefaultValueSql("now()");
+
+        e.HasOne(x => x.BinhLuan)
+            .WithMany(x => x.CamXucBinhLuans)
+            .HasForeignKey(x => x.MaBinhLuan)
+            .OnDelete(DeleteBehavior.Cascade)
+            .HasConstraintName("fk_cam_xuc_binh_luan_binh_luan");
+
+        e.HasOne(x => x.NguoiDung)
+            .WithMany(x => x.CamXucBinhLuans)
+            .HasForeignKey(x => x.MaNguoiDung)
+            .OnDelete(DeleteBehavior.Cascade)
+            .HasConstraintName("fk_cam_xuc_binh_luan_nguoi_dung");
+
+        e.HasIndex(x => x.MaBinhLuan)
+            .HasDatabaseName("ix_cam_xuc_binh_luan_ma_binh_luan");
     }
 
     private static void CauHinhLuotThich(ModelBuilder moHinh)
@@ -957,7 +1012,7 @@ public class AppDbContext : DbContext
         e.ToTable("thong_bao", t =>
         {
             t.HasCheckConstraint("ck_thong_bao_khong_tu_thong_bao", "ma_nguoi_nhan <> ma_nguoi_thuc_hien");
-            t.HasCheckConstraint("ck_thong_bao_loai_va_doi_tuong", "(loai_thong_bao = 'theo_doi' AND ma_bai_viet IS NULL AND ma_binh_luan IS NULL AND ma_luot_chia_se IS NULL) OR (loai_thong_bao = 'thich_bai_viet' AND ma_bai_viet IS NOT NULL AND ma_binh_luan IS NULL AND ma_luot_chia_se IS NULL) OR (loai_thong_bao IN ('binh_luan_bai_viet', 'tra_loi_binh_luan') AND ma_bai_viet IS NOT NULL AND ma_binh_luan IS NOT NULL AND ma_luot_chia_se IS NULL) OR (loai_thong_bao = 'chia_se_bai_viet' AND ma_bai_viet IS NOT NULL AND ma_binh_luan IS NULL AND ma_luot_chia_se IS NOT NULL)");
+            t.HasCheckConstraint("ck_thong_bao_loai_va_doi_tuong", "(loai_thong_bao = 'theo_doi' AND ma_bai_viet IS NULL AND ma_binh_luan IS NULL AND ma_luot_chia_se IS NULL) OR (loai_thong_bao = 'thich_bai_viet' AND ma_bai_viet IS NOT NULL AND ma_binh_luan IS NULL AND ma_luot_chia_se IS NULL) OR (loai_thong_bao IN ('binh_luan_bai_viet', 'tra_loi_binh_luan', 'cam_xuc_binh_luan') AND ma_bai_viet IS NOT NULL AND ma_binh_luan IS NOT NULL AND ma_luot_chia_se IS NULL) OR (loai_thong_bao = 'chia_se_bai_viet' AND ma_bai_viet IS NOT NULL AND ma_binh_luan IS NULL AND ma_luot_chia_se IS NOT NULL)");
         });
         e.HasKey(x => x.MaThongBao);
         e.Property(x => x.MaThongBao).HasColumnName("ma_thong_bao").HasColumnType("uuid").HasDefaultValueSql("gen_random_uuid()");
