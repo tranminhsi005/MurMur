@@ -29,15 +29,12 @@ import { guiHub } from "../api/hub";
 import { useHub } from "../hooks/useHub";
 import { useAuth } from "../contexts/AuthContext";
 import { docThoiDiem, gioPhut, nhanThoiGianNgan } from "../utils/thoiGian";
-import {
-  CAC_CAM_XUC,
-  cungMa,
-  tinhCamXucSauKhiThaCuaToi,
-} from "../utils/camXuc";
+import { cungMa, tinhCamXucSauKhiThaCuaToi } from "../utils/camXuc";
 
 import Avatar from "../components/common/Avatar";
 import AlertBanner from "../components/common/AlertBanner";
 import EmptyState from "../components/common/EmptyState";
+import BangChonCamXuc from "../components/common/BangChonCamXuc";
 import XemAnhModal from "../components/bai-viet/XemAnhModal";
 import ModalTaoChat from "../components/chat/ModalTaoChat";
 import ModalThongTinNhom from "../components/chat/ModalThongTinNhom";
@@ -118,13 +115,13 @@ function gomTrangThaiOnline(danhSachCuoc) {
 // Bong bóng tin nhắn
 // ------------------------------------------------
 
-function NutThaoTac({ title, onClick, children }) {
+function NutThaoTac({ title, children, ...props }) {
   return (
     <button
       type="button"
       title={title}
       aria-label={title}
-      onClick={onClick}
+      {...props}
       className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-ink-muted transition hover:bg-surface-hover hover:text-ink-primary"
     >
       {children}
@@ -158,20 +155,18 @@ function BongBongTin({
 
   const [moThaoTac, setMoThaoTac] = useState(false);
   const [moBangCamXuc, setMoBangCamXuc] = useState(false);
-  const [bangPhiaDuoi, setBangPhiaDuoi] = useState(false);
 
   const vungRef = useRef(null);
   const hienThaoTac = moThaoTac || moBangCamXuc;
 
   useEffect(
     function () {
-      if (!hienThaoTac) {
+      if (!moThaoTac) {
         return;
       }
 
       function dong() {
         setMoThaoTac(false);
-        setMoBangCamXuc(false);
       }
 
       function xuLy(event) {
@@ -197,24 +192,8 @@ function BongBongTin({
         document.removeEventListener("keydown", xuLy);
       };
     },
-    [hienThaoTac],
+    [moThaoTac],
   );
-
-  function xuLyBamNutCamXuc() {
-    const khung = vungRef.current?.closest("[data-khung-tin-nhan]");
-
-    if (khung && vungRef.current) {
-      const khoangCach =
-        vungRef.current.getBoundingClientRect().top -
-        khung.getBoundingClientRect().top;
-
-      setBangPhiaDuoi(khoangCach < 64);
-    }
-
-    setMoBangCamXuc(function (giaTri) {
-      return !giaTri;
-    });
-  }
 
   function xuLyChonCamXuc(bieuTuong) {
     setMoBangCamXuc(false);
@@ -240,9 +219,18 @@ function BongBongTin({
           : "pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100"
       }`}
     >
-      <NutThaoTac title="Thả cảm xúc" onClick={xuLyBamNutCamXuc}>
-        <Smile size={16} aria-hidden="true" />
-      </NutThaoTac>
+      <BangChonCamXuc
+        open={moBangCamXuc}
+        onOpenChange={setMoBangCamXuc}
+        camXucHienTai={camXucCuaToi}
+        align={cuaToi ? "end" : "start"}
+        onChon={xuLyChonCamXuc}
+        trigger={
+          <NutThaoTac title="Thả cảm xúc">
+            <Smile size={16} aria-hidden="true" />
+          </NutThaoTac>
+        }
+      />
 
       <NutThaoTac
         title="Trả lời"
@@ -326,46 +314,6 @@ function BongBongTin({
           }`}
         >
         {thanhThaoTac}
-
-        {/* Bảng chọn cảm xúc */}
-        <AnimatePresence>
-          {moBangCamXuc && !tinNhan.daXoa && (
-            <motion.div
-              key="bang-cam-xuc"
-              initial={{ opacity: 0, scale: 0.85, y: bangPhiaDuoi ? -6 : 6 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.9 }}
-              transition={{ type: "spring", stiffness: 520, damping: 30 }}
-              className={`absolute z-20 flex gap-0.5 rounded-full border border-border-subtle bg-surface-card px-2 py-1.5 shadow-lg ${
-                bangPhiaDuoi ? "top-full mt-2" : "bottom-full mb-2"
-              } ${cuaToi ? "right-0" : "left-0"}`}
-            >
-              {CAC_CAM_XUC.map(function (bieuTuong) {
-                const dangDung = camXucCuaToi === bieuTuong;
-
-                return (
-                  <motion.button
-                    key={bieuTuong}
-                    type="button"
-                    whileHover={{ scale: 1.25, y: -2 }}
-                    whileTap={{ scale: 0.9 }}
-                    onClick={function () {
-                      xuLyChonCamXuc(bieuTuong);
-                    }}
-                    title={dangDung ? "Bấm để gỡ cảm xúc" : undefined}
-                    aria-label={`Thả cảm xúc ${bieuTuong}`}
-                    aria-pressed={dangDung}
-                    className={`flex h-9 w-9 items-center justify-center rounded-full text-xl transition-colors ${
-                      dangDung ? "bg-surface-hover" : "hover:bg-surface-subtle"
-                    }`}
-                  >
-                    {bieuTuong}
-                  </motion.button>
-                );
-              })}
-            </motion.div>
-          )}
-        </AnimatePresence>
 
         {/* Nội dung tin nhắn */}
         {tinNhan.daXoa ? (

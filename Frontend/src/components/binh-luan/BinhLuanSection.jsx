@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   Send,
@@ -18,9 +18,10 @@ import {
   capNhatCamXucBinhLuan,
 } from "../../api/baiVietApi";
 import { thoiGianTuongDoi } from "../../utils/thoiGian";
-import { CAC_CAM_XUC, tinhCamXucSauKhiThaCuaToi } from "../../utils/camXuc";
+import { tinhCamXucSauKhiThaCuaToi } from "../../utils/camXuc";
 import Avatar from "../common/Avatar";
 import AlertBanner from "../common/AlertBanner";
+import BangChonCamXuc from "../common/BangChonCamXuc";
 
 function layThongBaoLoi(error) {
   const duLieuLoi = error.response?.data;
@@ -57,10 +58,8 @@ function BinhLuanSection({
   const [maBinhLuanDangSua, setMaBinhLuanDangSua] = useState(null);
   const [noiDungDangSua, setNoiDungDangSua] = useState("");
 
-  // Bảng chọn cảm xúc đang mở + bình luận được làm nổi bật từ thông báo.
-  const [maMoBangCamXuc, setMaMoBangCamXuc] = useState(null);
+  // Bình luận được làm nổi bật từ thông báo.
   const [maDangNoiBat, setMaDangNoiBat] = useState(null);
-  const vungCamXucRef = useRef(null);
 
   // Thông báo.
   const [thongBaoLoi, setThongBaoLoi] = useState("");
@@ -102,41 +101,6 @@ function BinhLuanSection({
       };
     },
     [maBaiViet],
-  );
-
-  useEffect(
-    function () {
-      if (!maMoBangCamXuc) {
-        return;
-      }
-
-      function xuLyDong(event) {
-        if (event.type === "keydown") {
-          if (event.key === "Escape") {
-            setMaMoBangCamXuc(null);
-          }
-          return;
-        }
-
-        if (
-          vungCamXucRef.current &&
-          !vungCamXucRef.current.contains(event.target)
-        ) {
-          setMaMoBangCamXuc(null);
-        }
-      }
-
-      document.addEventListener("mousedown", xuLyDong);
-      document.addEventListener("touchstart", xuLyDong);
-      document.addEventListener("keydown", xuLyDong);
-
-      return function () {
-        document.removeEventListener("mousedown", xuLyDong);
-        document.removeEventListener("touchstart", xuLyDong);
-        document.removeEventListener("keydown", xuLyDong);
-      };
-    },
-    [maMoBangCamXuc],
   );
 
   useEffect(
@@ -398,7 +362,6 @@ function BinhLuanSection({
       maToi,
     );
 
-    setMaMoBangCamXuc(null);
     setThongBaoLoi("");
     capNhatCamXucTrongDanhSach(binhLuan.maBinhLuan, danhSachLacQuan);
 
@@ -425,7 +388,6 @@ function BinhLuanSection({
     const camXucCuaToi = danhSachCamXuc.find(function (cx) {
       return cx.cuaToi;
     })?.bieuTuong;
-    const dangMoBangCamXuc = maMoBangCamXuc === binhLuan.maBinhLuan;
     const dangNoiBat = maDangNoiBat === binhLuan.maBinhLuan;
     const hoSoUrl = nguoiBinhLuan.tenDangNhap
       ? `/ho-so/${encodeURIComponent(nguoiBinhLuan.tenDangNhap)}`
@@ -574,63 +536,32 @@ function BinhLuanSection({
             {!dangSua && (
               <div className="mt-2 flex flex-wrap items-center gap-2.5">
                 {!binhLuan.daXoa && (
-                  <div
-                    ref={dangMoBangCamXuc ? vungCamXucRef : undefined}
-                    className="relative"
-                  >
-                    <button
-                      type="button"
-                      onClick={function () {
-                        setMaMoBangCamXuc(function (cu) {
-                          return cu === binhLuan.maBinhLuan
-                            ? null
-                            : binhLuan.maBinhLuan;
-                        });
-                      }}
-                      aria-expanded={dangMoBangCamXuc}
-                      className={`inline-flex min-h-8 items-center gap-1 rounded-md px-1.5 text-xs font-semibold transition ${
-                        camXucCuaToi
-                          ? "bg-surface-hover text-ink-primary"
-                          : "text-ink-muted hover:bg-surface-hover hover:text-ink-primary"
-                      }`}
-                    >
-                      {camXucCuaToi ? (
-                        <span className="text-sm leading-none">
-                          {camXucCuaToi}
-                        </span>
-                      ) : (
-                        <Smile size={13} aria-hidden="true" />
-                      )}
-                      <span>{camXucCuaToi ? "Đã thả" : "Cảm xúc"}</span>
-                    </button>
-
-                    {dangMoBangCamXuc && (
-                      <div className="absolute bottom-full left-0 z-30 mb-1.5 flex gap-0.5 rounded-full border border-border-subtle bg-surface-card px-2 py-1 shadow-lg">
-                        {CAC_CAM_XUC.map(function (bieuTuong) {
-                          const dangDung = camXucCuaToi === bieuTuong;
-
-                          return (
-                            <button
-                              key={bieuTuong}
-                              type="button"
-                              onClick={function () {
-                                xuLyThaCamXuc(binhLuan, bieuTuong);
-                              }}
-                              aria-label={`Thả cảm xúc ${bieuTuong}`}
-                              aria-pressed={dangDung}
-                              className={`flex h-8 w-8 items-center justify-center rounded-full text-lg transition hover:scale-110 ${
-                                dangDung
-                                  ? "bg-surface-hover"
-                                  : "hover:bg-surface-subtle"
-                              }`}
-                            >
-                              {bieuTuong}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
+                  <BangChonCamXuc
+                    camXucHienTai={camXucCuaToi}
+                    align="start"
+                    onChon={function (bieuTuong) {
+                      xuLyThaCamXuc(binhLuan, bieuTuong);
+                    }}
+                    trigger={
+                      <button
+                        type="button"
+                        className={`inline-flex min-h-8 items-center gap-1 rounded-md px-1.5 text-xs font-semibold transition ${
+                          camXucCuaToi
+                            ? "bg-surface-hover text-ink-primary"
+                            : "text-ink-muted hover:bg-surface-hover hover:text-ink-primary"
+                        }`}
+                      >
+                        {camXucCuaToi ? (
+                          <span className="text-sm leading-none">
+                            {camXucCuaToi}
+                          </span>
+                        ) : (
+                          <Smile size={13} aria-hidden="true" />
+                        )}
+                        <span>{camXucCuaToi ? "Đã thả" : "Cảm xúc"}</span>
+                      </button>
+                    }
+                  />
                 )}
 
                 {!laTraLoi && !binhLuan.daXoa && (

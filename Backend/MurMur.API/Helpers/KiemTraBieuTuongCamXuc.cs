@@ -6,7 +6,7 @@ public static class KiemTraBieuTuongCamXuc
 {
     public static bool LaMotBieuTuongCamXucHopLe(string? bieuTuong)
     {
-        if (string.IsNullOrWhiteSpace(bieuTuong))
+        if (string.IsNullOrWhiteSpace(bieuTuong) || bieuTuong.Length > 16)
         {
             return false;
         }
@@ -27,7 +27,14 @@ public static class KiemTraBieuTuongCamXuc
             var ma = rune.Value;
 
             if ((ma >= 0x1F000 && ma <= 0x1FAFF) ||
-                (ma >= 0x2600 && ma <= 0x27BF))
+                (ma >= 0x2600 && ma <= 0x27BF) ||
+                (ma >= 0x2300 && ma <= 0x23FF) ||
+                (ma >= 0x2B00 && ma <= 0x2BFF) ||
+                (ma >= 0x2194 && ma <= 0x21AA) ||
+                (ma >= 0x25AA && ma <= 0x25FE) ||
+                ma is 0x00A9 or 0x00AE or 0x203C or 0x2049 or
+                0x2122 or 0x2139 or 0x24C2 or 0x2934 or
+                0x2935 or 0x3030 or 0x303D or 0x3297 or 0x3299)
             {
                 coMaEmoji = true;
                 break;
