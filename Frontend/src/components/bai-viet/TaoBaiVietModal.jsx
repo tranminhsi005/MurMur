@@ -1,56 +1,33 @@
-import { useEffect, useRef, useState } from "react";
-
-import { ImagePlus, X, LoaderCircle, Send, Trash2 } from "lucide-react";
-
-import { taoBaiViet } from "../../api/baiVietApi";
-import {
-  Content as DialogContent,
-  Overlay as DialogOverlay,
-  Portal as DialogPortal,
-  Root as DialogRoot,
-} from "@animate-ui/react/primitives/radix-ui/dialog";
+import { useEffect, useId, useRef, useState } from "react";
+import { ImagePlus, LoaderCircle, Send, Trash2 } from "lucide-react";
 import { motion } from "motion/react";
 
+import { taoBaiViet } from "../../api/baiVietApi";
 import Avatar from "../common/Avatar";
+import Modal from "../common/Modal";
+import AlertBanner from "../common/AlertBanner";
 
 const SO_ANH_TOI_DA = 5;
 const DUNG_LUONG_TOI_DA = 5 * 1024 * 1024;
 const SO_KY_TU_TOI_DA = 500;
-
 const CAC_LOAI_ANH_HOP_LE = ["image/jpeg", "image/png", "image/webp"];
 
 function TaoBaiVietModal({ nguoiDung, onDong, onTaoThanhCong }) {
+  const formId = useId();
   const [noiDung, setNoiDung] = useState("");
-
   const [danhSachAnh, setDanhSachAnh] = useState([]);
-
   const [dangGui, setDangGui] = useState(false);
   const [tienDo, setTienDo] = useState(0);
-
   const [thongBaoLoi, setThongBaoLoi] = useState("");
 
   const inputAnhRef = useRef(null);
-
   const danhSachAnhRef = useRef([]);
-
-  // Lưu danh sách ảnh mới nhất để giải phóng preview khi đóng modal.
-  danhSachAnhRef.current = danhSachAnh;
 
   useEffect(
     function () {
-      function xuLyPhimTat(event) {
-        if (event.key === "Escape" && !dangGui) {
-          onDong();
-        }
-      }
-
-      window.addEventListener("keydown", xuLyPhimTat);
-
-      return function () {
-        window.removeEventListener("keydown", xuLyPhimTat);
-      };
+      danhSachAnhRef.current = danhSachAnh;
     },
-    [dangGui, onDong],
+    [danhSachAnh],
   );
 
   // Thu hồi URL preview khi component bị hủy.
@@ -62,7 +39,6 @@ function TaoBaiVietModal({ nguoiDung, onDong, onTaoThanhCong }) {
     };
   }, []);
 
-  // Đọc thông báo lỗi từ backend.
   function layThongBaoLoi(error) {
     const duLieuLoi = error.response?.data;
 
@@ -74,40 +50,33 @@ function TaoBaiVietModal({ nguoiDung, onDong, onTaoThanhCong }) {
     );
   }
 
-  // Chọn ảnh từ máy tính.
   function xuLyChonAnh(event) {
     const cacFile = Array.from(event.target.files || []);
-
     setThongBaoLoi("");
 
     if (danhSachAnh.length + cacFile.length > SO_ANH_TOI_DA) {
       setThongBaoLoi("Mỗi bài viết chỉ được đính kèm tối đa 5 ảnh.");
-
       event.target.value = "";
       return;
     }
 
-    // Kiểm tra toàn bộ file trước khi thêm.
     for (const file of cacFile) {
       if (!CAC_LOAI_ANH_HOP_LE.includes(file.type)) {
         setThongBaoLoi(
           `File "${file.name}" không đúng định dạng JPEG, PNG hoặc WebP.`,
         );
-
         event.target.value = "";
         return;
       }
 
       if (file.size <= 0) {
         setThongBaoLoi(`File "${file.name}" không hợp lệ.`);
-
         event.target.value = "";
         return;
       }
 
       if (file.size > DUNG_LUONG_TOI_DA) {
         setThongBaoLoi(`Ảnh "${file.name}" vượt quá dung lượng 5 MB.`);
-
         event.target.value = "";
         return;
       }
@@ -125,11 +94,9 @@ function TaoBaiVietModal({ nguoiDung, onDong, onTaoThanhCong }) {
       return [...danhSachCu, ...danhSachMoi];
     });
 
-    // Cho phép chọn lại cùng một file sau khi xóa.
     event.target.value = "";
   }
 
-  // Xóa ảnh khỏi danh sách đang chọn.
   function xuLyXoaAnh(id) {
     const anhCanXoa = danhSachAnh.find(function (anh) {
       return anh.id === id;
@@ -146,23 +113,19 @@ function TaoBaiVietModal({ nguoiDung, onDong, onTaoThanhCong }) {
     });
   }
 
-  // Đăng bài viết.
   async function xuLyTaoBaiViet(event) {
     event.preventDefault();
-
     setThongBaoLoi("");
 
     const noiDungChuan = noiDung.trim();
 
     if (noiDungChuan.length > SO_KY_TU_TOI_DA) {
       setThongBaoLoi("Nội dung bài viết không được vượt quá 500 ký tự.");
-
       return;
     }
 
     if (!noiDungChuan && danhSachAnh.length === 0) {
       setThongBaoLoi("Bạn cần nhập nội dung hoặc chọn ít nhất một ảnh.");
-
       return;
     }
 
@@ -173,7 +136,6 @@ function TaoBaiVietModal({ nguoiDung, onDong, onTaoThanhCong }) {
     }
 
     danhSachAnh.forEach(function (anh) {
-      // Tên trường phải là "anh" theo BaiVietController.
       formData.append("anh", anh.file);
     });
 
@@ -181,8 +143,12 @@ function TaoBaiVietModal({ nguoiDung, onDong, onTaoThanhCong }) {
 
     try {
       const ketQua = await taoBaiViet(formData, {
-        onUploadProgress: function (event) {
-          if (event.total) setTienDo(Math.round((event.loaded / event.total) * 100));
+        onUploadProgress: function (progressEvent) {
+          if (progressEvent.total) {
+            setTienDo(
+              Math.round((progressEvent.loaded / progressEvent.total) * 100),
+            );
+          }
         },
       });
 
@@ -195,195 +161,181 @@ function TaoBaiVietModal({ nguoiDung, onDong, onTaoThanhCong }) {
     }
   }
 
+  const submitFooter = (
+    <button
+      type="submit"
+      form={formId}
+      disabled={dangGui}
+      className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-accent-solid py-3 text-sm font-semibold text-on-accent transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
+    >
+      {dangGui ? (
+        <>
+          <LoaderCircle size={18} className="animate-spin" aria-hidden="true" />
+          <span>Đang đăng bài...</span>
+        </>
+      ) : (
+        <>
+          <Send size={17} aria-hidden="true" />
+          <span>Đăng bài viết</span>
+        </>
+      )}
+    </button>
+  );
+
   return (
-    <DialogRoot open onOpenChange={(open) => !open && !dangGui && onDong()}>
-      <DialogPortal>
-        <DialogOverlay className="fixed inset-0 z-[100] bg-black/50 px-3 py-5 backdrop-blur-sm animate-modal-backdrop" />
-        <DialogContent
-          role="dialog"
-          aria-labelledby="tieuDeTaoBaiViet"
-          className="fixed left-1/2 top-1/2 z-[101] max-h-[90vh] w-[calc(100%-1.5rem)] max-w-xl -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-2xl bg-white shadow-2xl animate-modal-spring"
-        >
-        {/* Header */}
-
-        <div className="flex items-center justify-between border-b border-neutral-100 px-5 py-4">
-          <h2
-            id="tieuDeTaoBaiViet"
-            className="text-lg font-bold text-neutral-950"
-          >
-            Tạo bài viết
-          </h2>
-
-          <button
-            type="button"
-            onClick={onDong}
-            disabled={dangGui}
-            className="flex h-9 w-9 items-center justify-center rounded-full text-neutral-500 transition hover:bg-neutral-100 hover:text-black disabled:opacity-40"
-            aria-label="Đóng"
-          >
-            <X size={20} />
-          </button>
-        </div>
-
-        <form onSubmit={xuLyTaoBaiViet}>
-          {dangGui && <div className="px-5 pt-4"><div className="mb-1 flex justify-between text-xs text-neutral-500"><span>Đang tải lên...</span><span>{tienDo}%</span></div><div className="h-2 overflow-hidden rounded-full bg-neutral-100"><motion.div initial={{ width: 0 }} animate={{ width: `${tienDo}%` }} className="h-full rounded-full bg-black" /></div></div>}
-          <div className="max-h-[65vh] space-y-5 overflow-y-auto p-5">
-            {/* Người đăng */}
-
-            <div className="flex items-center gap-3">
-              <Avatar
-                src={nguoiDung?.duongDanAnhDaiDien}
-                name={nguoiDung?.hoTen}
-              />
-
-              <div>
-                <p className="text-sm font-bold text-neutral-900">
-                  {nguoiDung?.hoTen}
-                </p>
-
-                <p className="text-xs text-neutral-500">
-                  @{nguoiDung?.tenDangNhap}
-                </p>
-              </div>
+    <Modal
+      title="Tạo bài viết"
+      size="lg"
+      locked={dangGui}
+      onClose={onDong}
+      footer={submitFooter}
+    >
+      <form id={formId} onSubmit={xuLyTaoBaiViet}>
+        {dangGui && (
+          <div className="border-b border-border-subtle px-5 py-3">
+            <div className="mb-1.5 flex justify-between text-xs font-medium tabular-nums text-ink-muted">
+              <span>Đang tải lên...</span>
+              <span>{tienDo}%</span>
             </div>
-
-            {/* Nội dung */}
-
-            <div>
-              <textarea
-                value={noiDung}
-                onChange={function (event) {
-                  setNoiDung(event.target.value.slice(0, SO_KY_TU_TOI_DA));
-
-                  setThongBaoLoi("");
-                }}
-                placeholder="Bạn đang nghĩ gì?"
-                rows={5}
-                maxLength={SO_KY_TU_TOI_DA}
-                className="min-h-36 w-full resize-none border-0 bg-white text-base leading-7 text-neutral-900 outline-none placeholder:text-neutral-400"
+            <div className="h-1.5 overflow-hidden rounded-full bg-surface-subtle">
+              <motion.div
+                initial={{ width: 0 }}
+                animate={{ width: `${tienDo}%` }}
+                className="h-full rounded-full bg-accent-solid"
               />
-
-              <div className="flex justify-end text-xs text-neutral-400">
-                {noiDung.length}/{SO_KY_TU_TOI_DA}
-              </div>
             </div>
+          </div>
+        )}
 
-            {/* Chọn ảnh */}
+        <div className="space-y-5 p-5">
+          {/* Người đăng */}
+          <div className="flex items-center gap-3">
+            <Avatar
+              src={nguoiDung?.duongDanAnhDaiDien}
+              name={nguoiDung?.hoTen}
+            />
 
-            <div className="rounded-xl border border-dashed border-neutral-300 p-4">
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2">
-                  <ImagePlus size={19} className="text-neutral-600" />
+            <div className="min-w-0">
+              <p className="truncate text-sm font-bold text-ink-primary">
+                {nguoiDung?.hoTen}
+              </p>
 
-                  <div>
-                    <p className="text-sm font-semibold text-neutral-800">
-                      Thêm hình ảnh
-                    </p>
-
-                    <p className="text-xs text-neutral-400">
-                      JPEG, PNG, WebP · Tối đa 5 MB/ảnh
-                    </p>
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={function () {
-                    inputAnhRef.current?.click();
-                  }}
-                  disabled={dangGui || danhSachAnh.length >= SO_ANH_TOI_DA}
-                  className="rounded-lg border border-neutral-200 px-3 py-2 text-xs font-semibold text-neutral-700 transition hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  Chọn ảnh
-                </button>
-
-                <input
-                  ref={inputAnhRef}
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  multiple
-                  hidden
-                  onChange={xuLyChonAnh}
-                />
-              </div>
-
-              {danhSachAnh.length > 0 && (
-                <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
-                  {danhSachAnh.map(function (anh) {
-                    return (
-                      <div
-                        key={anh.id}
-                        className="group relative overflow-hidden rounded-xl border border-neutral-200"
-                      >
-                        <img
-                          src={anh.previewUrl}
-                          alt={anh.file.name}
-                          className="aspect-square w-full object-cover"
-                        />
-
-                        <button
-                          type="button"
-                          onClick={function () {
-                            xuLyXoaAnh(anh.id);
-                          }}
-                          disabled={dangGui}
-                          className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full bg-black/70 text-white transition hover:bg-red-600"
-                          aria-label="Xóa ảnh"
-                        >
-                          <Trash2 size={15} />
-                        </button>
-
-                        <div className="truncate bg-white px-2 py-1 text-[10px] text-neutral-500">
-                          {anh.file.name}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-
-              <p className="mt-3 text-right text-xs text-neutral-400">
-                {danhSachAnh.length}/{SO_ANH_TOI_DA} ảnh
+              <p className="truncate text-xs text-ink-subtle">
+                @{nguoiDung?.tenDangNhap}
               </p>
             </div>
+          </div>
 
-            {/* Lỗi */}
+          {/* Nội dung */}
+          <div>
+            <label htmlFor={`${formId}-content`} className="sr-only">
+              Nội dung bài viết
+            </label>
+            <textarea
+              id={`${formId}-content`}
+              autoFocus
+              value={noiDung}
+              onChange={function (event) {
+                setNoiDung(event.target.value.slice(0, SO_KY_TU_TOI_DA));
+                setThongBaoLoi("");
+              }}
+              placeholder="Bạn đang nghĩ gì?"
+              rows={5}
+              maxLength={SO_KY_TU_TOI_DA}
+              className="min-h-36 w-full resize-y rounded-xl border border-transparent bg-transparent text-base leading-7 text-ink-primary outline-none placeholder:text-ink-subtle focus:border-border-subtle focus:bg-surface-subtle/50 focus:p-3"
+            />
 
-            {thongBaoLoi && (
-              <div
-                role="alert"
-                className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600"
+            <div className="mt-1.5 text-right text-xs tabular-nums text-ink-subtle">
+              {noiDung.length}/{SO_KY_TU_TOI_DA}
+            </div>
+          </div>
+
+          {/* Chọn ảnh */}
+          <div className="rounded-xl border border-dashed border-border-control p-4">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <ImagePlus
+                  size={19}
+                  className="shrink-0 text-ink-muted"
+                  aria-hidden="true"
+                />
+
+                <div>
+                  <p className="text-sm font-semibold text-ink-primary">
+                    Thêm hình ảnh
+                  </p>
+
+                  <p className="text-xs text-ink-subtle">
+                    JPEG, PNG, WebP · Tối đa 5 MB/ảnh
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={function () {
+                  inputAnhRef.current?.click();
+                }}
+                disabled={dangGui || danhSachAnh.length >= SO_ANH_TOI_DA}
+                className="min-h-10 rounded-lg border border-border-control bg-surface-card px-3.5 py-2 text-xs font-semibold text-ink-primary transition hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-40"
               >
-                {thongBaoLoi}
+                Chọn ảnh
+              </button>
+
+              <input
+                ref={inputAnhRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                multiple
+                hidden
+                onChange={xuLyChonAnh}
+              />
+            </div>
+
+            {danhSachAnh.length > 0 && (
+              <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+                {danhSachAnh.map(function (anh) {
+                  return (
+                    <div
+                      key={anh.id}
+                      className="group relative overflow-hidden rounded-xl border border-border-subtle bg-surface-subtle"
+                    >
+                      <img
+                        src={anh.previewUrl}
+                        alt={anh.file.name}
+                        className="aspect-square w-full object-cover"
+                      />
+
+                      <button
+                        type="button"
+                        onClick={function () {
+                          xuLyXoaAnh(anh.id);
+                        }}
+                        disabled={dangGui}
+                        className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full bg-black/75 text-white transition hover:bg-danger-text"
+                        aria-label={`Xóa ảnh ${anh.file.name}`}
+                      >
+                        <Trash2 size={15} aria-hidden="true" />
+                      </button>
+
+                      <div className="truncate bg-surface-card px-2 py-1 text-[11px] text-ink-subtle">
+                        {anh.file.name}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             )}
+
+            <p className="mt-3 text-right text-xs tabular-nums text-ink-subtle">
+              {danhSachAnh.length}/{SO_ANH_TOI_DA} ảnh
+            </p>
           </div>
 
-          {/* Footer */}
-
-          <div className="border-t border-neutral-100 p-5">
-            <button
-              type="submit"
-              disabled={dangGui}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-black py-3.5 text-sm font-semibold text-white transition hover:bg-neutral-800 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {dangGui ? (
-                <>
-                  <LoaderCircle size={18} className="animate-spin" />
-                  Đang đăng bài...
-                </>
-              ) : (
-                <>
-                  <Send size={17} />
-                  Đăng bài viết
-                </>
-              )}
-            </button>
-          </div>
-        </form>
-        </DialogContent>
-      </DialogPortal>
-    </DialogRoot>
+          {thongBaoLoi && <AlertBanner variant="error" message={thongBaoLoi} />}
+        </div>
+      </form>
+    </Modal>
   );
 }
 

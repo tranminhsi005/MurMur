@@ -1,18 +1,18 @@
-import { useState } from "react";
-import { createPortal } from "react-dom";
-
-import { X, Save, LoaderCircle } from "lucide-react";
+import { useId, useState } from "react";
+import { LoaderCircle, Save } from "lucide-react";
 
 import { capNhatHoSo } from "../../api/nguoiDungApi";
+import Modal from "../common/Modal";
+import AlertBanner from "../common/AlertBanner";
 
 function ChinhSuaHoSoModal({ hoSo, onDong, onCapNhatThanhCong }) {
+  const formId = useId();
   const [duLieu, setDuLieu] = useState({
     hoTen: hoSo.hoTen || "",
     tieuSu: hoSo.tieuSu || "",
   });
 
   const [dangLuu, setDangLuu] = useState(false);
-
   const [thongBaoLoi, setThongBaoLoi] = useState("");
 
   function xuLyThayDoi(event) {
@@ -66,108 +66,89 @@ function ChinhSuaHoSoModal({ hoSo, onDong, onCapNhatThanhCong }) {
     }
   }
 
-  return createPortal(
-    <div
-      className="fixed inset-0 z-[140] flex items-center justify-center bg-black/50 px-3 py-5 backdrop-blur-sm animate-modal-backdrop"
-      onMouseDown={function (event) {
-        if (event.target === event.currentTarget && !dangLuu) {
-          onDong();
-        }
-      }}
+  return (
+    <Modal
+      title="Chỉnh sửa hồ sơ"
+      size="md"
+      locked={dangLuu}
+      onClose={onDong}
+      footer={
+        <button
+          type="submit"
+          form={formId}
+          disabled={dangLuu}
+          className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-accent-solid py-3 text-sm font-semibold text-on-accent transition hover:bg-accent-hover disabled:opacity-50"
+        >
+          {dangLuu ? (
+            <>
+              <LoaderCircle
+                size={17}
+                className="animate-spin"
+                aria-hidden="true"
+              />
+              <span>Đang lưu...</span>
+            </>
+          ) : (
+            <>
+              <Save size={17} aria-hidden="true" />
+              <span>Lưu thay đổi</span>
+            </>
+          )}
+        </button>
+      }
     >
-      <div className="w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-2xl animate-modal-spring">
-        <div className="flex items-center justify-between border-b border-neutral-100 px-5 py-4">
-          <h2 className="font-bold text-neutral-950">Chỉnh sửa hồ sơ</h2>
-
-          <button
-            type="button"
-            disabled={dangLuu}
-            onClick={onDong}
-            className="flex h-9 w-9 items-center justify-center rounded-full text-neutral-500 hover:bg-neutral-100"
+      <form id={formId} onSubmit={xuLyLuu} className="space-y-5 p-5">
+        <div>
+          <label
+            htmlFor={`${formId}-fullname`}
+            className="mb-2 block text-sm font-semibold text-ink-secondary"
           >
-            <X size={19} />
-          </button>
+            Họ và tên
+          </label>
+
+          <input
+            id={`${formId}-fullname`}
+            type="text"
+            name="hoTen"
+            value={duLieu.hoTen}
+            onChange={xuLyThayDoi}
+            maxLength={100}
+            required
+            className="min-h-12 w-full rounded-xl border border-border-control bg-surface-subtle px-4 py-3 text-base text-ink-primary outline-none transition focus:border-accent-solid focus:bg-surface-card sm:text-sm"
+          />
+
+          <p className="mt-1 text-right text-xs tabular-nums text-ink-subtle">
+            {duLieu.hoTen.length}/100
+          </p>
         </div>
 
-        <form onSubmit={xuLyLuu}>
-          <div className="space-y-5 p-5">
-            {/* Họ tên */}
+        <div>
+          <label
+            htmlFor={`${formId}-bio`}
+            className="mb-2 block text-sm font-semibold text-ink-secondary"
+          >
+            Tiểu sử
+          </label>
 
-            <div>
-              <label className="mb-2 block text-sm font-semibold text-neutral-700">
-                Họ và tên
-              </label>
+          <textarea
+            id={`${formId}-bio`}
+            name="tieuSu"
+            value={duLieu.tieuSu}
+            onChange={xuLyThayDoi}
+            maxLength={500}
+            rows={5}
+            placeholder="Giới thiệu một chút về bản thân..."
+            className="w-full resize-y rounded-xl border border-border-control bg-surface-subtle px-4 py-3 text-base leading-6 text-ink-primary outline-none transition placeholder:text-ink-subtle focus:border-accent-solid focus:bg-surface-card sm:text-sm"
+          />
 
-              <input
-                type="text"
-                name="hoTen"
-                value={duLieu.hoTen}
-                onChange={xuLyThayDoi}
-                maxLength={100}
-                required
-                className="w-full rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-3 text-sm outline-none focus:border-black focus:bg-white"
-              />
+          <p className="mt-1 text-right text-xs tabular-nums text-ink-subtle">
+            {duLieu.tieuSu.length}/500
+          </p>
+        </div>
 
-              <p className="mt-1 text-right text-xs text-neutral-400">
-                {duLieu.hoTen.length}/100
-              </p>
-            </div>
-
-            {/* Tiểu sử */}
-
-            <div>
-              <label className="mb-2 block text-sm font-semibold text-neutral-700">
-                Tiểu sử
-              </label>
-
-              <textarea
-                name="tieuSu"
-                value={duLieu.tieuSu}
-                onChange={xuLyThayDoi}
-                maxLength={500}
-                rows={5}
-                placeholder="Giới thiệu một chút về bản thân..."
-                className="w-full resize-none rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-3 text-sm leading-6 outline-none focus:border-black focus:bg-white"
-              />
-
-              <p className="mt-1 text-right text-xs text-neutral-400">
-                {duLieu.tieuSu.length}/500
-              </p>
-            </div>
-
-            {thongBaoLoi && (
-              <div
-                role="alert"
-                className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-600"
-              >
-                {thongBaoLoi}
-              </div>
-            )}
-          </div>
-
-          <div className="border-t border-neutral-100 p-5">
-            <button
-              type="submit"
-              disabled={dangLuu}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-black py-3 text-sm font-semibold text-white transition hover:bg-neutral-800 disabled:opacity-50"
-            >
-              {dangLuu ? (
-                <>
-                  <LoaderCircle size={17} className="animate-spin" />
-                  Đang lưu...
-                </>
-              ) : (
-                <>
-                  <Save size={17} />
-                  Lưu thay đổi
-                </>
-              )}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>,
-    document.body,
+        {thongBaoLoi && <AlertBanner variant="error" message={thongBaoLoi} />}
+      </form>
+    </Modal>
   );
 }
 

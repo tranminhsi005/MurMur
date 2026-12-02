@@ -1,7 +1,7 @@
 import { useState } from "react";
 
 function Avatar({ src, name, size = "h-11 w-11", className = "" }) {
-  const [loiAnh, setLoiAnh] = useState(false);
+  const [failedSrc, setFailedSrc] = useState(null);
 
   const ten = name?.trim() || "MurMur";
 
@@ -13,22 +13,23 @@ function Avatar({ src, name, size = "h-11 w-11", className = "" }) {
     })
     .join("");
 
-  if (src && !loiAnh) {
+  if (src && failedSrc !== src) {
     return (
       <img
         src={src}
         alt={ten}
         onError={function () {
-          setLoiAnh(true);
+          setFailedSrc(src);
         }}
-        className={`${size} shrink-0 rounded-full border border-neutral-200 object-cover ${className}`}
+        className={`${size} shrink-0 rounded-full border border-border-subtle bg-surface-subtle object-cover ${className}`}
       />
     );
   }
 
   return (
     <div
-      className={`${size} flex shrink-0 items-center justify-center rounded-full bg-neutral-950 font-bold text-white ${className}`}
+      aria-label={ten}
+      className={`${size} flex shrink-0 select-none items-center justify-center rounded-full bg-accent-solid font-bold text-on-accent ring-1 ring-border-subtle ${className}`}
     >
       {vietTat}
     </div>

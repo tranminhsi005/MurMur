@@ -1,15 +1,14 @@
-import { useState } from "react";
-import { createPortal } from "react-dom";
-
-import { X, Save, LoaderCircle } from "lucide-react";
+import { useId, useState } from "react";
+import { LoaderCircle, Save } from "lucide-react";
 
 import { capNhatNoiDungBaiViet } from "../../api/baiVietApi";
+import Modal from "../common/Modal";
+import AlertBanner from "../common/AlertBanner";
 
 function ChinhSuaBaiVietModal({ baiViet, onDong, onCapNhatThanhCong }) {
+  const formId = useId();
   const [noiDung, setNoiDung] = useState(baiViet.noiDung || "");
-
   const [dangLuu, setDangLuu] = useState(false);
-
   const [thongBaoLoi, setThongBaoLoi] = useState("");
 
   async function xuLyLuu(event) {
@@ -49,95 +48,82 @@ function ChinhSuaBaiVietModal({ baiViet, onDong, onCapNhatThanhCong }) {
     }
   }
 
-  return createPortal(
-    <div
-      className="fixed inset-0 z-[120] flex items-center justify-center bg-black/50 px-3 py-5 backdrop-blur-sm animate-modal-backdrop"
-      onMouseDown={function (event) {
-        if (event.target === event.currentTarget && !dangLuu) {
-          onDong();
-        }
-      }}
+  return (
+    <Modal
+      title="Chỉnh sửa bài viết"
+      size="md"
+      locked={dangLuu}
+      onClose={onDong}
+      footer={
+        <button
+          type="submit"
+          form={formId}
+          disabled={dangLuu}
+          className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-accent-solid py-3 text-sm font-semibold text-on-accent transition hover:bg-accent-hover disabled:opacity-50"
+        >
+          {dangLuu ? (
+            <>
+              <LoaderCircle
+                size={18}
+                className="animate-spin"
+                aria-hidden="true"
+              />
+              <span>Đang lưu...</span>
+            </>
+          ) : (
+            <>
+              <Save size={17} aria-hidden="true" />
+              <span>Lưu thay đổi</span>
+            </>
+          )}
+        </button>
+      }
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        className="w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-2xl animate-modal-spring"
-      >
-        <div className="flex items-center justify-between border-b border-neutral-100 px-5 py-4">
-          <h2 className="font-bold text-neutral-950">Chỉnh sửa bài viết</h2>
-
-          <button
-            type="button"
-            disabled={dangLuu}
-            onClick={onDong}
-            className="flex h-9 w-9 items-center justify-center rounded-full text-neutral-500 hover:bg-neutral-100"
+      <form id={formId} onSubmit={xuLyLuu} className="space-y-4 p-5">
+        <div>
+          <label
+            htmlFor={`${formId}-edit-content`}
+            className="mb-2 block text-sm font-semibold text-ink-secondary"
           >
-            <X size={19} />
-          </button>
+            Nội dung bài viết
+          </label>
+          <textarea
+            id={`${formId}-edit-content`}
+            autoFocus
+            value={noiDung}
+            onChange={function (event) {
+              setNoiDung(event.target.value.slice(0, 500));
+              setThongBaoLoi("");
+            }}
+            maxLength={500}
+            rows={6}
+            placeholder="Nội dung bài viết..."
+            className="w-full resize-y rounded-xl border border-border-control bg-surface-subtle p-4 text-base leading-7 text-ink-primary outline-none transition placeholder:text-ink-subtle focus:border-accent-solid focus:bg-surface-card sm:text-sm"
+          />
+
+          <div className="mt-2 text-right text-xs tabular-nums text-ink-subtle">
+            {noiDung.length}/500 ký tự
+          </div>
         </div>
 
-        <form onSubmit={xuLyLuu}>
-          <div className="p-5">
-            <textarea
-              value={noiDung}
-              onChange={function (event) {
-                setNoiDung(event.target.value.slice(0, 500));
-              }}
-              maxLength={500}
-              rows={6}
-              placeholder="Nội dung bài viết..."
-              className="w-full resize-none rounded-xl border border-neutral-200 p-4 text-sm leading-7 outline-none focus:border-black"
-            />
-
-            <div className="mt-2 text-right text-xs text-neutral-400">
-              {noiDung.length}/500 ký tự
-            </div>
-
-            {baiViet.danhSachAnh?.length > 0 && (
-              <div className="mt-4 grid grid-cols-4 gap-2">
-                {baiViet.danhSachAnh.map(function (anh) {
-                  return (
-                    <img
-                      key={anh.maAnhBaiViet}
-                      src={anh.duongDanAnh}
-                      alt="Ảnh bài viết"
-                      className="aspect-square w-full rounded-lg object-cover"
-                    />
-                  );
-                })}
-              </div>
-            )}
-
-            {thongBaoLoi && (
-              <p className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-600">
-                {thongBaoLoi}
-              </p>
-            )}
+        {baiViet.danhSachAnh?.length > 0 && (
+          <div className="grid grid-cols-4 gap-2">
+            {baiViet.danhSachAnh.map(function (anh) {
+              return (
+                <img
+                  key={anh.maAnhBaiViet}
+                  src={anh.duongDanAnh}
+                  alt="Ảnh đính kèm bài viết"
+                  className="aspect-square w-full rounded-lg border border-border-subtle object-cover"
+                />
+              );
+            })}
           </div>
+        )}
 
-          <div className="border-t border-neutral-100 p-5">
-            <button
-              type="submit"
-              disabled={dangLuu}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-black py-3 text-sm font-semibold text-white hover:bg-neutral-800 disabled:opacity-50"
-            >
-              {dangLuu ? (
-                <>
-                  <LoaderCircle size={18} className="animate-spin" />
-                  Đang lưu...
-                </>
-              ) : (
-                <>
-                  <Save size={17} />
-                  Lưu thay đổi
-                </>
-              )}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>,
-    document.body,
+        {thongBaoLoi && <AlertBanner variant="error" message={thongBaoLoi} />}
+      </form>
+    </Modal>
   );
 }
 

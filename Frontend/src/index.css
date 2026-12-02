@@ -1,8 +1,170 @@
 @import "tailwindcss";
 
 /* ------------------------------------------------------------------
-   Token thiết kế + animation dùng chung (Tailwind v4)
-   Dùng như class: animate-pop, animate-fade-up, animate-wobble, animate-float
+   MurMur Editorial Monochrome Design System
+   Light + Dark theme via color-scheme + light-dark() + fallbacks
+------------------------------------------------------------------- */
+:root {
+  color-scheme: light dark;
+
+  /* Light defaults */
+  --surface-canvas: #f4f4f5;
+  --surface-card: #ffffff;
+  --surface-subtle: #f4f4f5;
+  --surface-hover: #ebebee;
+  --surface-header: rgba(255, 255, 255, 0.88);
+  --ink-primary: #09090b;
+  --ink-secondary: #3f3f46;
+  --ink-muted: #52525b;
+  --ink-subtle: #63636e;
+  --border-subtle: #e4e4e7;
+  --border-control: #8b8b96;
+  --accent-solid: #09090b;
+  --accent-hover: #27272a;
+  --on-accent: #fafafa;
+  --like: #e11d48;
+  --like-bg: #fff1f2;
+  --success-text: #15803d;
+  --success-bg: #f0fdf4;
+  --success-border: #bbf7d0;
+  --danger-text: #b91c1c;
+  --danger-bg: #fef2f2;
+  --danger-border: #fecaca;
+  --ambient-glow: rgba(9, 9, 11, 0.04);
+  --scrollbar-thumb: #a1a1aa;
+  --focus-ring: #09090b;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) {
+  color-scheme: dark;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="light"]) {
+  color-scheme: light;
+}
+
+/* Fallback for browsers without light-dark() */
+@media (prefers-color-scheme: dark) {
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) {
+    --surface-canvas: #09090b;
+    --surface-card: #111114;
+    --surface-subtle: #18181c;
+    --surface-hover: #232329;
+    --surface-header: rgba(17, 17, 20, 0.88);
+    --ink-primary: #fafafa;
+    --ink-secondary: #d4d4d8;
+    --ink-muted: #a1a1aa;
+    --ink-subtle: #94949f;
+    --border-subtle: #24242b;
+    --border-control: #636370;
+    --accent-solid: #fafafa;
+    --accent-hover: #e4e4e7;
+    --on-accent: #09090b;
+    --like: #fb7185;
+    --like-bg: #2e1018;
+    --success-text: #86efac;
+    --success-bg: #0d2618;
+    --success-border: #166534;
+    --danger-text: #fca5a5;
+    --danger-bg: #2c1215;
+    --danger-border: #7f1d1d;
+    --ambient-glow: rgba(255, 255, 255, 0.045);
+    --scrollbar-thumb: #52525b;
+    --focus-ring: #fafafa;
+  }
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) {
+  --surface-canvas: #09090b;
+  --surface-card: #111114;
+  --surface-subtle: #18181c;
+  --surface-hover: #232329;
+  --surface-header: rgba(17, 17, 20, 0.88);
+  --ink-primary: #fafafa;
+  --ink-secondary: #d4d4d8;
+  --ink-muted: #a1a1aa;
+  --ink-subtle: #94949f;
+  --border-subtle: #24242b;
+  --border-control: #636370;
+  --accent-solid: #fafafa;
+  --accent-hover: #e4e4e7;
+  --on-accent: #09090b;
+  --like: #fb7185;
+  --like-bg: #2e1018;
+  --success-text: #86efac;
+  --success-bg: #0d2618;
+  --success-border: #166534;
+  --danger-text: #fca5a5;
+  --danger-bg: #2c1215;
+  --danger-border: #7f1d1d;
+  --ambient-glow: rgba(255, 255, 255, 0.045);
+  --scrollbar-thumb: #52525b;
+  --focus-ring: #fafafa;
+}
+
+@supports (color: light-dark(white, black)) {
+  :root {
+    --surface-canvas: light-dark(#f4f4f5, #09090b);
+    --surface-card: light-dark(#ffffff, #111114);
+    --surface-subtle: light-dark(#f4f4f5, #18181c);
+    --surface-hover: light-dark(#ebebee, #232329);
+    --surface-header: light-dark(
+      rgba(255, 255, 255, 0.88),
+      rgba(17, 17, 20, 0.88)
+    );
+    --ink-primary: light-dark(#09090b, #fafafa);
+    --ink-secondary: light-dark(#3f3f46, #d4d4d8);
+    --ink-muted: light-dark(#52525b, #a1a1aa);
+    --ink-subtle: light-dark(#63636e, #94949f);
+    --border-subtle: light-dark(#e4e4e7, #24242b);
+    --border-control: light-dark(#8b8b96, #636370);
+    --accent-solid: light-dark(#09090b, #fafafa);
+    --accent-hover: light-dark(#27272a, #e4e4e7);
+    --on-accent: light-dark(#fafafa, #09090b);
+    --like: light-dark(#e11d48, #fb7185);
+    --like-bg: light-dark(#fff1f2, #2e1018);
+    --success-text: light-dark(#15803d, #86efac);
+    --success-bg: light-dark(#f0fdf4, #0d2618);
+    --success-border: light-dark(#bbf7d0, #166534);
+    --danger-text: light-dark(#b91c1c, #fca5a5);
+    --danger-bg: light-dark(#fef2f2, #2c1215);
+    --danger-border: light-dark(#fecaca, #7f1d1d);
+    --ambient-glow: light-dark(
+      rgba(9, 9, 11, 0.04),
+      rgba(255, 255, 255, 0.045)
+    );
+    --scrollbar-thumb: light-dark(#a1a1aa, #52525b);
+    --focus-ring: light-dark(#09090b, #fafafa);
+  }
+}
+
+@theme inline {
+  --color-surface-canvas: var(--surface-canvas);
+  --color-surface-card: var(--surface-card);
+  --color-surface-subtle: var(--surface-subtle);
+  --color-surface-hover: var(--surface-hover);
+  --color-surface-header: var(--surface-header);
+  --color-ink-primary: var(--ink-primary);
+  --color-ink-secondary: var(--ink-secondary);
+  --color-ink-muted: var(--ink-muted);
+  --color-ink-subtle: var(--ink-subtle);
+  --color-border-subtle: var(--border-subtle);
+  --color-border-control: var(--border-control);
+  --color-accent-solid: var(--accent-solid);
+  --color-accent-hover: var(--accent-hover);
+  --color-on-accent: var(--on-accent);
+  --color-like: var(--like);
+  --color-like-bg: var(--like-bg);
+  --color-success-text: var(--success-text);
+  --color-success-bg: var(--success-bg);
+  --color-success-border: var(--success-border);
+  --color-danger-text: var(--danger-text);
+  --color-danger-bg: var(--danger-bg);
+  --color-danger-border: var(--danger-border);
+}
+
+/* ------------------------------------------------------------------
+   Typography & Animation Tokens (Tailwind v4)
 ------------------------------------------------------------------- */
 @theme {
   --font-sans:
@@ -16,8 +178,8 @@
   --animate-fade-up: fade-up 0.6s var(--ease-out-expo) both;
   --animate-wobble: wobble 5s ease-in-out infinite;
   --animate-float: float 18s ease-in-out infinite alternate;
-  --animate-modal-backdrop: modal-backdrop-in 0.3s var(--ease-out-expo) both;
-  --animate-modal-spring: modal-spring-in 0.5s var(--ease-spring) both;
+  --animate-modal-backdrop: modal-backdrop-in 0.22s var(--ease-out-expo) both;
+  --animate-modal-spring: modal-spring-in 0.36s var(--ease-spring) both;
   --animate-cover-gradient: cover-gradient-shift 9s ease infinite;
 
   @keyframes pop {
@@ -25,7 +187,7 @@
       transform: scale(0.3);
     }
     60% {
-      transform: scale(1.5) rotate(-10deg);
+      transform: scale(1.35) rotate(-8deg);
     }
     100% {
       transform: scale(1);
@@ -35,7 +197,7 @@
   @keyframes fade-up {
     from {
       opacity: 0;
-      transform: translateY(22px);
+      transform: translateY(18px);
     }
     to {
       opacity: 1;
@@ -46,10 +208,10 @@
   @keyframes wobble {
     0%,
     100% {
-      transform: rotate(-6deg);
+      transform: rotate(-5deg);
     }
     50% {
-      transform: rotate(6deg) scale(1.06);
+      transform: rotate(5deg) scale(1.05);
     }
   }
 
@@ -71,7 +233,7 @@
   @keyframes modal-spring-in {
     from {
       opacity: 0;
-      transform: translateY(45px) scale(0.9);
+      transform: translateY(20px) scale(0.96);
     }
     to {
       opacity: 1;
@@ -87,18 +249,21 @@
 }
 
 /* ------------------------------------------------------------------
-   Base
+   Base & Accessibility
 ------------------------------------------------------------------- */
 html {
   scroll-behavior: smooth;
+  scroll-padding-top: 4.5rem;
+  accent-color: var(--accent-solid);
 }
 
 body {
   margin: 0;
   min-width: 320px;
   min-height: 100vh;
-  background-color: #f7f7f7;
-  color: #0a0a0a;
+  background-color: var(--surface-canvas);
+  color: var(--ink-primary);
+  font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -108,18 +273,26 @@ a {
   text-decoration: none;
 }
 
-::selection {
-  background: #0a0a0a;
-  color: #fff;
+button:not(:disabled) {
+  cursor: pointer;
 }
 
-/* Thanh cuộn mảnh, hợp tone trắng đen */
+::selection {
+  background: var(--accent-solid);
+  color: var(--on-accent);
+}
+
+:is(a, button, input, textarea, select, [tabindex]):focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
 * {
   scrollbar-width: thin;
-  scrollbar-color: #d4d4d4 transparent;
+  scrollbar-color: var(--scrollbar-thumb) transparent;
 }
 
-/* Nền động Ambient Glow từ file MurMur mẫu */
+/* Nền động Ambient Glow */
 .bg-ambient {
   position: fixed;
   inset: 0;
@@ -134,7 +307,7 @@ a {
   height: 46vmax;
   border-radius: 50%;
   filter: blur(90px);
-  background: rgba(0, 0, 0, 0.04);
+  background: var(--ambient-glow);
   animation: float 18s ease-in-out infinite alternate;
 }
 
@@ -154,7 +327,7 @@ a {
   position: absolute;
   border-radius: 50%;
   background: currentColor;
-  opacity: 0.16;
+  opacity: 0.14;
   transform: scale(0);
   animation: ripple-wave 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
   pointer-events: none;
@@ -188,11 +361,10 @@ a {
 /* Cuộn xuất hiện mượt mà (Scroll reveal) */
 [data-reveal] {
   opacity: 0;
-  transform: translateY(24px);
+  transform: translateY(20px);
   transition:
-    opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1),
-    transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: opacity, transform;
+    opacity 0.6s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 [data-reveal].is-revealed,
@@ -201,50 +373,26 @@ a {
   transform: none;
 }
 
-/* Thông báo nổi (Toast) phong cách MurMur */
-.murmur-toast {
-  position: fixed;
-  left: 50%;
-  bottom: calc(2rem + env(safe-area-inset-bottom, 0px));
-  transform: translateX(-50%);
-  z-index: 9999;
-  background: #0a0a0a;
-  color: #fff;
-  padding: 12px 24px;
-  border-radius: 999px;
-  font-size: 13.5px;
-  font-weight: 700;
-  box-shadow: 0 20px 40px -10px rgba(0, 0, 0, 0.4);
-  animation: toast-enter 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both;
-}
-
-.murmur-toast.is-leaving {
-  animation: toast-leave 0.3s ease-in both;
-}
-
-@keyframes toast-enter {
-  from {
-    opacity: 0;
-    transform: translate(-50%, 30px) scale(0.8);
-  }
-}
-
-@keyframes toast-leave {
-  to {
-    opacity: 0;
-    transform: translate(-50%, 16px) scale(0.9);
-  }
-}
-
 /* Nền gradient bìa hồ sơ động */
 .cover-animated {
-  background: linear-gradient(120deg, #0a0a0a, #52525b, #d4d4d8, #27272a);
+  background: linear-gradient(125deg, #18181b, #3f3f46, #71717a, #27272a);
   background-size: 200% 200%;
   animation: cover-gradient-shift 9s ease infinite;
 }
 
-/* Tôn trọng người dùng bật giảm chuyển động (phần CSS thuần) */
+@media (forced-colors: active) {
+  .murmur-indicator {
+    background-color: Highlight;
+  }
+}
+
+/* Tôn trọng người dùng bật giảm chuyển động */
 @media (prefers-reduced-motion: reduce) {
+  [data-reveal] {
+    opacity: 1;
+    transform: none;
+  }
+
   *,
   *::before,
   *::after {

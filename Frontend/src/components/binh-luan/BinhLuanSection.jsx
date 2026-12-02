@@ -1,5 +1,4 @@
-import { useEffect, useState } from "react";
-
+import { useEffect, useId, useState } from "react";
 import { Send, Reply, Pencil, Trash2, X, LoaderCircle } from "lucide-react";
 
 import {
@@ -8,45 +7,9 @@ import {
   capNhatBinhLuan,
   xoaBinhLuan,
 } from "../../api/baiVietApi";
-
+import { thoiGianTuongDoi } from "../../utils/thoiGian";
 import Avatar from "../common/Avatar";
-
-// Chuyển ngày thành thời gian tương đối.
-function dinhDangThoiGian(ngayTao) {
-  const thoiDiem = new Date(ngayTao).getTime();
-
-  if (!Number.isFinite(thoiDiem)) {
-    return "";
-  }
-
-  const chenhLech = Date.now() - thoiDiem;
-
-  const phut = Math.floor(chenhLech / 60000);
-  const gio = Math.floor(chenhLech / 3600000);
-  const ngay = Math.floor(chenhLech / 86400000);
-
-  if (chenhLech < 60000) {
-    return "Vừa xong";
-  }
-
-  if (phut < 60) {
-    return `${phut} phút trước`;
-  }
-
-  if (gio < 24) {
-    return `${gio} giờ trước`;
-  }
-
-  if (ngay < 7) {
-    return `${ngay} ngày trước`;
-  }
-
-  return new Intl.DateTimeFormat("vi-VN", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-  }).format(new Date(ngayTao));
-}
+import AlertBanner from "../common/AlertBanner";
 
 function layThongBaoLoi(error) {
   const duLieuLoi = error.response?.data;
@@ -60,16 +23,12 @@ function layThongBaoLoi(error) {
 }
 
 function BinhLuanSection({ maBaiViet, nguoiDung, onSoBinhLuanThayDoi }) {
+  const inputId = useId();
   const [danhSach, setDanhSach] = useState([]);
-
   const [trang, setTrang] = useState(1);
-
   const [tongSoTrang, setTongSoTrang] = useState(0);
-
   const [dangTai, setDangTai] = useState(true);
-
   const [dangTaiThem, setDangTaiThem] = useState(false);
-
   const [dangGui, setDangGui] = useState(false);
 
   // Nội dung bình luận mới.
@@ -80,17 +39,11 @@ function BinhLuanSection({ maBaiViet, nguoiDung, onSoBinhLuanThayDoi }) {
 
   // Chỉnh sửa bình luận.
   const [maBinhLuanDangSua, setMaBinhLuanDangSua] = useState(null);
-
   const [noiDungDangSua, setNoiDungDangSua] = useState("");
 
   // Thông báo.
   const [thongBaoLoi, setThongBaoLoi] = useState("");
-
   const [dangXuLyBinhLuan, setDangXuLyBinhLuan] = useState(false);
-
-  // ==========================================
-  // 1. LẤY DANH SÁCH BÌNH LUẬN
-  // ==========================================
 
   useEffect(
     function () {
@@ -108,9 +61,7 @@ function BinhLuanSection({ maBaiViet, nguoiDung, onSoBinhLuanThayDoi }) {
           }
 
           setDanhSach(ketQua.danhSach || []);
-
           setTrang(ketQua.trang || 1);
-
           setTongSoTrang(ketQua.tongSoTrang || 0);
         } catch (error) {
           if (!daHuy) {
@@ -131,10 +82,6 @@ function BinhLuanSection({ maBaiViet, nguoiDung, onSoBinhLuanThayDoi }) {
     },
     [maBaiViet],
   );
-
-  // ==========================================
-  // 2. GỬI BÌNH LUẬN HOẶC TRẢ LỜI
-  // ==========================================
 
   async function xuLyGuiBinhLuan(event) {
     event.preventDefault();
@@ -161,7 +108,6 @@ function BinhLuanSection({ maBaiViet, nguoiDung, onSoBinhLuanThayDoi }) {
       });
 
       if (maBinhLuanCha) {
-        // Thêm câu trả lời vào đúng bình luận gốc.
         setDanhSach(function (danhSachCu) {
           return danhSachCu.map(function (binhLuan) {
             if (binhLuan.maBinhLuan !== maBinhLuanCha) {
@@ -170,13 +116,11 @@ function BinhLuanSection({ maBaiViet, nguoiDung, onSoBinhLuanThayDoi }) {
 
             return {
               ...binhLuan,
-
               cacCauTraLoi: [...(binhLuan.cacCauTraLoi || []), ketQua],
             };
           });
         });
       } else {
-        // Thêm bình luận gốc vào cuối danh sách.
         setDanhSach(function (danhSachCu) {
           return [...danhSachCu, ketQua];
         });
@@ -193,10 +137,6 @@ function BinhLuanSection({ maBaiViet, nguoiDung, onSoBinhLuanThayDoi }) {
     }
   }
 
-  // ==========================================
-  // 3. TẢI THÊM BÌNH LUẬN GỐC
-  // ==========================================
-
   async function xuLyTaiThem() {
     if (dangTaiThem || trang >= tongSoTrang) {
       return;
@@ -207,7 +147,6 @@ function BinhLuanSection({ maBaiViet, nguoiDung, onSoBinhLuanThayDoi }) {
 
     try {
       const trangTiepTheo = trang + 1;
-
       const ketQua = await layDanhSachBinhLuan(maBaiViet, trangTiepTheo, 10);
 
       setDanhSach(function (danhSachCu) {
@@ -215,7 +154,6 @@ function BinhLuanSection({ maBaiViet, nguoiDung, onSoBinhLuanThayDoi }) {
       });
 
       setTrang(ketQua.trang || trangTiepTheo);
-
       setTongSoTrang(ketQua.tongSoTrang || 0);
     } catch (error) {
       setThongBaoLoi(layThongBaoLoi(error));
@@ -224,21 +162,11 @@ function BinhLuanSection({ maBaiViet, nguoiDung, onSoBinhLuanThayDoi }) {
     }
   }
 
-  // ==========================================
-  // 4. BẮT ĐẦU CHỈNH SỬA
-  // ==========================================
-
   function batDauSua(binhLuan) {
     setMaBinhLuanDangSua(binhLuan.maBinhLuan);
-
     setNoiDungDangSua(binhLuan.noiDung);
-
     setThongBaoLoi("");
   }
-
-  // ==========================================
-  // 5. LƯU CHỈNH SỬA
-  // ==========================================
 
   async function xuLyLuuSua(maBinhLuan) {
     const noiDung = noiDungDangSua.trim();
@@ -256,7 +184,6 @@ function BinhLuanSection({ maBaiViet, nguoiDung, onSoBinhLuanThayDoi }) {
 
       function capNhatTrongDanhSach(danhSachCu) {
         return danhSachCu.map(function (binhLuan) {
-          // Cập nhật bình luận gốc nhưng giữ nguyên câu trả lời.
           if (binhLuan.maBinhLuan === maBinhLuan) {
             return {
               ...ketQua,
@@ -264,10 +191,8 @@ function BinhLuanSection({ maBaiViet, nguoiDung, onSoBinhLuanThayDoi }) {
             };
           }
 
-          // Cập nhật câu trả lời bên trong bình luận gốc.
           return {
             ...binhLuan,
-
             cacCauTraLoi: (binhLuan.cacCauTraLoi || []).map(
               function (cauTraLoi) {
                 if (cauTraLoi.maBinhLuan === maBinhLuan) {
@@ -282,7 +207,6 @@ function BinhLuanSection({ maBaiViet, nguoiDung, onSoBinhLuanThayDoi }) {
       }
 
       setDanhSach(capNhatTrongDanhSach);
-
       setMaBinhLuanDangSua(null);
       setNoiDungDangSua("");
     } catch (error) {
@@ -291,10 +215,6 @@ function BinhLuanSection({ maBaiViet, nguoiDung, onSoBinhLuanThayDoi }) {
       setDangXuLyBinhLuan(false);
     }
   }
-
-  // ==========================================
-  // 6. XÓA BÌNH LUẬN
-  // ==========================================
 
   async function xuLyXoaBinhLuan(binhLuan) {
     const xacNhan = window.confirm("Bạn có chắc chắn muốn xóa bình luận này?");
@@ -321,7 +241,6 @@ function BinhLuanSection({ maBaiViet, nguoiDung, onSoBinhLuanThayDoi }) {
 
           return {
             ...item,
-
             cacCauTraLoi: (item.cacCauTraLoi || []).map(function (cauTraLoi) {
               if (cauTraLoi.maBinhLuan === binhLuan.maBinhLuan) {
                 return {
@@ -338,7 +257,6 @@ function BinhLuanSection({ maBaiViet, nguoiDung, onSoBinhLuanThayDoi }) {
       }
 
       setDanhSach(danhDauDaXoa);
-
       onSoBinhLuanThayDoi(-1);
 
       if (maBinhLuanCha === binhLuan.maBinhLuan) {
@@ -357,62 +275,61 @@ function BinhLuanSection({ maBaiViet, nguoiDung, onSoBinhLuanThayDoi }) {
     }
   }
 
-  // ==========================================
-  // 7. HIỂN THỊ MỘT BÌNH LUẬN
-  // ==========================================
-
   function renderBinhLuan(binhLuan, laTraLoi = false) {
     const nguoiBinhLuan = binhLuan.nguoiBinhLuan || {};
-
     const laChuBinhLuan = nguoiDung?.maNguoiDung === nguoiBinhLuan.maNguoiDung;
-
     const dangSua = maBinhLuanDangSua === binhLuan.maBinhLuan;
 
     return (
       <div
         key={binhLuan.maBinhLuan}
         className={
-          laTraLoi ? "ml-8 mt-4 border-l-2 border-neutral-100 pl-4" : "mt-5"
+          laTraLoi ? "ml-7 mt-4 border-l-2 border-border-subtle pl-4" : "mt-5"
         }
       >
         <div className="flex items-start gap-3">
           <Avatar
             src={nguoiBinhLuan.duongDanAnhDaiDien}
             name={nguoiBinhLuan.hoTen}
-            size={laTraLoi ? "h-8 w-8" : "h-10 w-10"}
+            size={laTraLoi ? "h-8 w-8" : "h-9 w-9"}
           />
 
           <div className="min-w-0 flex-1">
-            {/* Tên và thời gian */}
-
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <span className="text-sm font-bold text-neutral-900">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+              <span className="text-sm font-bold text-ink-primary">
                 {nguoiBinhLuan.hoTen || "Người dùng"}
               </span>
 
-              <span className="text-xs text-neutral-400">
+              <span className="text-xs text-ink-subtle">
                 @{nguoiBinhLuan.tenDangNhap}
               </span>
 
-              <span className="text-xs text-neutral-300">·</span>
+              <span className="text-xs text-ink-subtle" aria-hidden="true">
+                ·
+              </span>
 
-              <span className="text-xs text-neutral-400">
-                {dinhDangThoiGian(binhLuan.ngayTao)}
+              <span className="text-xs text-ink-subtle">
+                {thoiGianTuongDoi(binhLuan.ngayTao)}
               </span>
             </div>
 
-            {/* Nội dung */}
-
             {dangSua ? (
               <div className="mt-2">
+                <label
+                  htmlFor={`${inputId}-edit-${binhLuan.maBinhLuan}`}
+                  className="sr-only"
+                >
+                  Chỉnh sửa bình luận
+                </label>
                 <textarea
+                  id={`${inputId}-edit-${binhLuan.maBinhLuan}`}
                   value={noiDungDangSua}
                   maxLength={1000}
                   onChange={function (event) {
                     setNoiDungDangSua(event.target.value);
                   }}
                   rows={3}
-                  className="w-full resize-none rounded-xl border border-neutral-200 p-3 text-sm outline-none focus:border-black"
+                  className="w-full resize-y rounded-xl border border-border-control bg-surface-card p-3 text-base text-ink-primary outline-none focus:border-accent-solid sm:text-sm"
                 />
 
                 <div className="mt-2 flex gap-2">
@@ -422,7 +339,7 @@ function BinhLuanSection({ maBaiViet, nguoiDung, onSoBinhLuanThayDoi }) {
                     onClick={function () {
                       xuLyLuuSua(binhLuan.maBinhLuan);
                     }}
-                    className="rounded-lg bg-black px-3 py-2 text-xs font-semibold text-white disabled:opacity-50"
+                    className="min-h-9 rounded-lg bg-accent-solid px-3.5 py-1.5 text-xs font-semibold text-on-accent transition hover:bg-accent-hover disabled:opacity-50"
                   >
                     Lưu
                   </button>
@@ -433,7 +350,7 @@ function BinhLuanSection({ maBaiViet, nguoiDung, onSoBinhLuanThayDoi }) {
                       setMaBinhLuanDangSua(null);
                       setNoiDungDangSua("");
                     }}
-                    className="rounded-lg bg-neutral-100 px-3 py-2 text-xs font-semibold text-neutral-700"
+                    className="min-h-9 rounded-lg border border-border-subtle bg-surface-card px-3.5 py-1.5 text-xs font-semibold text-ink-secondary transition hover:bg-surface-hover"
                   >
                     Hủy
                   </button>
@@ -443,30 +360,27 @@ function BinhLuanSection({ maBaiViet, nguoiDung, onSoBinhLuanThayDoi }) {
               <p
                 className={`mt-1 whitespace-pre-wrap break-words text-sm leading-6 ${
                   binhLuan.daXoa
-                    ? "italic text-neutral-400"
-                    : "text-neutral-700"
+                    ? "italic text-ink-subtle"
+                    : "text-ink-secondary"
                 }`}
               >
                 {binhLuan.noiDung}
               </p>
             )}
 
-            {/* Các thao tác */}
-
             {!dangSua && (
-              <div className="mt-2 flex flex-wrap items-center gap-4">
+              <div className="mt-2 flex flex-wrap items-center gap-3">
                 {!laTraLoi && !binhLuan.daXoa && (
                   <button
                     type="button"
                     onClick={function () {
                       setMaBinhLuanCha(binhLuan.maBinhLuan);
-
                       setThongBaoLoi("");
                     }}
-                    className="flex items-center gap-1 text-xs font-semibold text-neutral-500 hover:text-black"
+                    className="inline-flex min-h-8 items-center gap-1 rounded-md px-1.5 text-xs font-semibold text-ink-muted transition hover:bg-surface-hover hover:text-ink-primary"
                   >
-                    <Reply size={14} />
-                    Trả lời
+                    <Reply size={13} aria-hidden="true" />
+                    <span>Trả lời</span>
                   </button>
                 )}
 
@@ -477,10 +391,10 @@ function BinhLuanSection({ maBaiViet, nguoiDung, onSoBinhLuanThayDoi }) {
                       onClick={function () {
                         batDauSua(binhLuan);
                       }}
-                      className="flex items-center gap-1 text-xs font-semibold text-neutral-500 hover:text-black"
+                      className="inline-flex min-h-8 items-center gap-1 rounded-md px-1.5 text-xs font-semibold text-ink-muted transition hover:bg-surface-hover hover:text-ink-primary"
                     >
-                      <Pencil size={13} />
-                      Sửa
+                      <Pencil size={13} aria-hidden="true" />
+                      <span>Sửa</span>
                     </button>
 
                     <button
@@ -489,10 +403,10 @@ function BinhLuanSection({ maBaiViet, nguoiDung, onSoBinhLuanThayDoi }) {
                       onClick={function () {
                         xuLyXoaBinhLuan(binhLuan);
                       }}
-                      className="flex items-center gap-1 text-xs font-semibold text-neutral-500 hover:text-red-600"
+                      className="inline-flex min-h-8 items-center gap-1 rounded-md px-1.5 text-xs font-semibold text-ink-muted transition hover:bg-danger-bg hover:text-danger-text"
                     >
-                      <Trash2 size={13} />
-                      Xóa
+                      <Trash2 size={13} aria-hidden="true" />
+                      <span>Xóa</span>
                     </button>
                   </>
                 )}
@@ -500,8 +414,6 @@ function BinhLuanSection({ maBaiViet, nguoiDung, onSoBinhLuanThayDoi }) {
             )}
           </div>
         </div>
-
-        {/* Các câu trả lời của bình luận gốc */}
 
         {!laTraLoi &&
           (binhLuan.cacCauTraLoi || []).map(function (cauTraLoi) {
@@ -511,10 +423,6 @@ function BinhLuanSection({ maBaiViet, nguoiDung, onSoBinhLuanThayDoi }) {
     );
   }
 
-  // ==========================================
-  // 8. GIAO DIỆN
-  // ==========================================
-
   const binhLuanDangTraLoi = maBinhLuanCha
     ? danhSach.find(function (item) {
         return item.maBinhLuan === maBinhLuanCha;
@@ -522,20 +430,25 @@ function BinhLuanSection({ maBaiViet, nguoiDung, onSoBinhLuanThayDoi }) {
     : null;
 
   return (
-    <section className="border-t border-neutral-100 bg-neutral-50/50 px-5 py-5">
-      <h3 className="text-sm font-bold text-neutral-900">Bình luận</h3>
-
-      {/* Danh sách */}
+    <section className="mt-4 rounded-2xl border border-border-subtle bg-surface-subtle/60 px-4 py-4 sm:px-5 sm:py-5">
+      <h3 className="text-sm font-bold text-ink-primary">Bình luận</h3>
 
       {dangTai && (
-        <div className="py-6 text-center text-sm text-neutral-400">
-          <LoaderCircle size={19} className="mx-auto mb-2 animate-spin" />
+        <div
+          role="status"
+          className="py-6 text-center text-sm text-ink-muted"
+        >
+          <LoaderCircle
+            size={19}
+            className="mx-auto mb-2 animate-spin"
+            aria-hidden="true"
+          />
           Đang tải bình luận...
         </div>
       )}
 
       {!dangTai && danhSach.length === 0 && (
-        <p className="py-6 text-center text-sm text-neutral-400">
+        <p className="py-6 text-center text-sm text-ink-muted">
           Chưa có bình luận nào. Hãy là người đầu tiên!
         </p>
       )}
@@ -548,38 +461,34 @@ function BinhLuanSection({ maBaiViet, nguoiDung, onSoBinhLuanThayDoi }) {
         </div>
       )}
 
-      {/* Tải thêm bình luận gốc */}
-
       {!dangTai && trang < tongSoTrang && (
         <button
           type="button"
           disabled={dangTaiThem}
           onClick={xuLyTaiThem}
-          className="mt-5 text-xs font-semibold text-neutral-500 hover:text-black disabled:opacity-50"
+          className="mt-4 min-h-9 rounded-lg px-2 text-xs font-semibold text-ink-muted transition hover:text-ink-primary disabled:opacity-50"
         >
           {dangTaiThem ? "Đang tải..." : "Xem thêm bình luận"}
         </button>
       )}
 
-      {/* Lỗi */}
-
       {thongBaoLoi && (
-        <div
-          role="alert"
-          className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600"
-        >
-          {thongBaoLoi}
-        </div>
+        <AlertBanner
+          variant="error"
+          message={thongBaoLoi}
+          className="mt-4"
+        />
       )}
 
       {/* Form nhập bình luận */}
-
-      <form onSubmit={xuLyGuiBinhLuan} className="mt-6">
+      <form onSubmit={xuLyGuiBinhLuan} className="mt-5">
         {maBinhLuanCha && (
-          <div className="mb-2 flex items-center justify-between rounded-lg bg-neutral-100 px-3 py-2">
-            <span className="text-xs text-neutral-600">
+          <div className="mb-2.5 flex items-center justify-between rounded-xl border border-border-subtle bg-surface-card px-3 py-2">
+            <span className="text-xs text-ink-muted">
               Đang trả lời bình luận của{" "}
-              <strong>{binhLuanDangTraLoi?.nguoiBinhLuan?.hoTen}</strong>
+              <strong className="text-ink-primary">
+                {binhLuanDangTraLoi?.nguoiBinhLuan?.hoTen}
+              </strong>
             </span>
 
             <button
@@ -587,9 +496,10 @@ function BinhLuanSection({ maBaiViet, nguoiDung, onSoBinhLuanThayDoi }) {
               onClick={function () {
                 setMaBinhLuanCha(null);
               }}
-              className="text-neutral-500 hover:text-black"
+              aria-label="Hủy trả lời bình luận"
+              className="flex h-7 w-7 items-center justify-center rounded-full text-ink-muted transition hover:bg-surface-hover hover:text-ink-primary"
             >
-              <X size={15} />
+              <X size={15} aria-hidden="true" />
             </button>
           </div>
         )}
@@ -602,7 +512,11 @@ function BinhLuanSection({ maBaiViet, nguoiDung, onSoBinhLuanThayDoi }) {
           />
 
           <div className="flex-1">
+            <label htmlFor={`${inputId}-new-comment`} className="sr-only">
+              {maBinhLuanCha ? "Viết câu trả lời" : "Viết bình luận"}
+            </label>
             <textarea
+              id={`${inputId}-new-comment`}
               value={noiDungMoi}
               onChange={function (event) {
                 setNoiDungMoi(event.target.value.slice(0, 1000));
@@ -612,25 +526,29 @@ function BinhLuanSection({ maBaiViet, nguoiDung, onSoBinhLuanThayDoi }) {
               }
               rows={2}
               maxLength={1000}
-              className="w-full resize-none rounded-xl border border-neutral-200 bg-white px-4 py-3 text-sm outline-none transition focus:border-black"
+              className="w-full resize-y rounded-xl border border-border-control bg-surface-card px-3.5 py-2.5 text-base text-ink-primary outline-none transition placeholder:text-ink-subtle focus:border-accent-solid sm:text-sm"
             />
 
             <div className="mt-2 flex items-center justify-between">
-              <span className="text-xs text-neutral-400">
+              <span className="text-xs tabular-nums text-ink-subtle">
                 {noiDungMoi.length}/1000
               </span>
 
               <button
                 type="submit"
                 disabled={dangGui || !noiDungMoi.trim()}
-                className="flex items-center gap-2 rounded-lg bg-black px-4 py-2 text-xs font-semibold text-white transition hover:bg-neutral-800 disabled:cursor-not-allowed disabled:opacity-50"
+                className="flex min-h-9 items-center gap-2 rounded-lg bg-accent-solid px-4 py-2 text-xs font-semibold text-on-accent transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {dangGui ? (
-                  <LoaderCircle size={15} className="animate-spin" />
+                  <LoaderCircle
+                    size={15}
+                    className="animate-spin"
+                    aria-hidden="true"
+                  />
                 ) : (
-                  <Send size={14} />
+                  <Send size={14} aria-hidden="true" />
                 )}
-                Gửi
+                <span>Gửi</span>
               </button>
             </div>
           </div>

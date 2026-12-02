@@ -1,14 +1,11 @@
 import { useEffect, useState } from "react";
-
 import { UserPlus, UserCheck, LoaderCircle } from "lucide-react";
 
 import { theoDoiNguoiDung, boTheoDoiNguoiDung } from "../../api/theoDoiApi";
 
 function NutTheoDoi({ tenDangNhap, dangTheoDoi, onCapNhat }) {
   const [trangThai, setTrangThai] = useState(Boolean(dangTheoDoi));
-
   const [dangXuLy, setDangXuLy] = useState(false);
-
   const [thongBaoLoi, setThongBaoLoi] = useState("");
 
   useEffect(
@@ -56,27 +53,30 @@ function NutTheoDoi({ tenDangNhap, dangTheoDoi, onCapNhat }) {
         type="button"
         onClick={xuLyTheoDoi}
         disabled={dangXuLy}
-        className={`flex min-w-32 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${
+        aria-pressed={trangThai}
+        className={`flex min-h-10 min-w-32 items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${
           trangThai
-            ? "border border-neutral-200 bg-white text-neutral-800 hover:border-red-200 hover:bg-red-50 hover:text-red-600"
-            : "bg-black text-white hover:bg-neutral-800"
+            ? "border border-border-control bg-surface-card text-ink-primary hover:border-danger-border hover:bg-danger-bg hover:text-danger-text"
+            : "bg-accent-solid text-on-accent hover:bg-accent-hover"
         }`}
       >
         {dangXuLy ? (
-          <LoaderCircle size={17} className="animate-spin" />
+          <LoaderCircle size={16} className="animate-spin" aria-hidden="true" />
         ) : trangThai ? (
-          <UserCheck size={17} />
+          <UserCheck size={16} aria-hidden="true" />
         ) : (
-          <UserPlus size={17} />
+          <UserPlus size={16} aria-hidden="true" />
         )}
 
-        {dangXuLy ? "Đang xử lý..." : trangThai ? "Đang theo dõi" : "Theo dõi"}
+        <span>
+          {dangXuLy ? "Đang xử lý..." : trangThai ? "Đang theo dõi" : "Theo dõi"}
+        </span>
       </button>
 
       {thongBaoLoi && (
         <div
           role="alert"
-          className="absolute right-0 top-full z-20 mt-2 w-64 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-600 shadow-lg"
+          className="absolute right-0 top-full z-20 mt-2 w-64 rounded-xl border border-danger-border bg-danger-bg p-3 text-xs text-danger-text shadow-lg"
         >
           {thongBaoLoi}
         </div>

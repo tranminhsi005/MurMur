@@ -1,9 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-
 import { useNavigate, useParams } from "react-router-dom";
-
 import { motion } from "motion/react";
-
 import {
   CalendarDays,
   Camera,
@@ -11,13 +8,11 @@ import {
   Trash2,
   LoaderCircle,
   FileText,
-  AlertCircle,
   MessageCircle,
   Heart,
 } from "lucide-react";
 
 import { useAuth } from "../contexts/AuthContext";
-
 import {
   layHoSoTheoTenDangNhap,
   capNhatAnhDaiDien,
@@ -25,28 +20,20 @@ import {
   xoaAnhDaiDien,
   xoaAnhBia,
 } from "../api/nguoiDungApi";
-
 import { layBaiVietTheoNguoiDung, layBaiVietDaThich } from "../api/baiVietApi";
 
 import Avatar from "../components/common/Avatar";
-
+import AlertBanner from "../components/common/AlertBanner";
+import EmptyState from "../components/common/EmptyState";
+import Toast from "../components/common/Toast";
 import BaiVietCard from "../components/bai-viet/BaiVietCard";
-
 import NutTheoDoi from "../components/nguoi-dung/NutTheoDoi";
-
 import DanhSachTheoDoiModal from "../components/nguoi-dung/DanhSachTheoDoiModal";
-
 import ChinhSuaHoSoModal from "../components/ho-so/ChinhSuaHoSoModal";
 
 const KICH_THUOC_TRANG = 10;
-
 const KICH_THUOC_ANH_TOI_DA = 5 * 1024 * 1024;
-
 const CAC_LOAI_ANH_HOP_LE = ["image/jpeg", "image/png", "image/webp"];
-
-// ==========================================
-// HÀM HỖ TRỢ
-// ==========================================
 
 function layThongBaoLoi(error) {
   const duLieuLoi = error.response?.data;
@@ -72,19 +59,23 @@ function dinhDangNgay(ngay) {
   }).format(new Date(ngay));
 }
 
-// Hiệu ứng đếm số tăng dần mô phỏng nguyên bản HTML
+// Hiệu ứng đếm số tăng dần (tôn trọng prefers-reduced-motion).
 function DemSo({ soLuong }) {
   const [so, setSo] = useState(0);
 
   useEffect(
     function () {
       const dich = Number(soLuong) || 0;
+      const giamChuyenDong = window.matchMedia?.(
+        "(prefers-reduced-motion: reduce)",
+      ).matches;
       const t0 = performance.now();
-      const thoiLuong = 1100;
+      const thoiLuong = giamChuyenDong ? 0 : 900;
       let idFrame;
 
       function khungHinh(now) {
-        const tienDo = Math.min(1, (now - t0) / thoiLuong);
+        const tienDo =
+          thoiLuong === 0 ? 1 : Math.min(1, (now - t0) / thoiLuong);
         const giaTri = Math.round(dich * (1 - Math.pow(1 - tienDo, 4)));
         setSo(giaTri);
         if (tienDo < 1) {
@@ -106,19 +97,21 @@ function DemSo({ soLuong }) {
 // Skeleton hồ sơ.
 function HoSoSkeleton() {
   return (
-    <div className="animate-pulse">
-      <div className="h-48 bg-neutral-200 md:h-60" />
+    <div
+      role="status"
+      aria-busy="true"
+      aria-label="Đang tải hồ sơ"
+      className="animate-pulse"
+    >
+      <div className="h-44 bg-surface-subtle md:h-60" />
 
-      <div className="px-5">
-        <div className="-mt-12 h-28 w-28 rounded-full border-4 border-white bg-neutral-200" />
+      <div className="px-4 sm:px-5">
+        <div className="-mt-14 h-28 w-28 rounded-full border-4 border-surface-card bg-surface-subtle" />
 
-        <div className="mt-5 h-5 w-40 rounded bg-neutral-200" />
-
-        <div className="mt-3 h-3 w-28 rounded bg-neutral-100" />
-
-        <div className="mt-5 h-3 w-full rounded bg-neutral-100" />
-
-        <div className="mt-2 h-3 w-2/3 rounded bg-neutral-100" />
+        <div className="mt-5 h-5 w-40 rounded bg-surface-subtle" />
+        <div className="mt-3 h-3 w-28 rounded bg-surface-subtle" />
+        <div className="mt-5 h-3 w-full rounded bg-surface-subtle" />
+        <div className="mt-2 h-3 w-2/3 rounded bg-surface-subtle" />
       </div>
     </div>
   );
@@ -126,79 +119,38 @@ function HoSoSkeleton() {
 
 function HoSo() {
   const { tenDangNhap } = useParams();
-
   const navigate = useNavigate();
-
   const { nguoiDung, capNhatThongTinNguoiDung } = useAuth();
 
-  // ==========================================
-  // 1. DỮ LIỆU HỒ SƠ
-  // ==========================================
-
   const [hoSo, setHoSo] = useState(null);
-
   const [danhSachBaiViet, setDanhSachBaiViet] = useState([]);
-
   const [trangHienTai, setTrangHienTai] = useState(1);
-
   const [tongSoTrang, setTongSoTrang] = useState(0);
-
   const [tongSoBaiViet, setTongSoBaiViet] = useState(0);
 
-  // Tab "Đã thích" (chỉ có ở hồ sơ của mình, tải khi mở tab).
+  // Tab "Đã thích" (chỉ có ở hồ sơ của mình).
   const [tabHienTai, setTabHienTai] = useState("bai-viet");
-
   const [danhSachDaThich, setDanhSachDaThich] = useState([]);
-
   const [trangDaThich, setTrangDaThich] = useState(1);
-
   const [tongTrangDaThich, setTongTrangDaThich] = useState(0);
-
   const [tongDaThich, setTongDaThich] = useState(0);
-
   const [daTaiDaThich, setDaTaiDaThich] = useState(false);
-
   const [dangTaiDaThich, setDangTaiDaThich] = useState(false);
-
   const [dangTaiThemDaThich, setDangTaiThemDaThich] = useState(false);
 
-  // ==========================================
-  // 2. TRẠNG THÁI
-  // ==========================================
-
   const [dangTai, setDangTai] = useState(true);
-
   const [dangTaiThem, setDangTaiThem] = useState(false);
-
   const [dangTaiAvatar, setDangTaiAvatar] = useState(false);
-
   const [dangTaiAnhBia, setDangTaiAnhBia] = useState(false);
-
   const [dangXoaAnh, setDangXoaAnh] = useState(false);
-
   const [thongBaoLoi, setThongBaoLoi] = useState("");
-
   const [thongBao, setThongBao] = useState("");
 
-  // ==========================================
-  // 3. MODAL
-  // ==========================================
-
   const [moSuaHoSo, setMoSuaHoSo] = useState(false);
-
   const [loaiDanhSach, setLoaiDanhSach] = useState(null);
 
-  // ==========================================
-  // 4. REF INPUT FILE
-  // ==========================================
-
   const inputAvatarRef = useRef(null);
-
   const inputAnhBiaRef = useRef(null);
-
-  // ==========================================
-  // 5. TẢI HỒ SƠ VÀ BÀI VIẾT
-  // ==========================================
 
   useEffect(
     function () {
@@ -206,25 +158,17 @@ function HoSo() {
 
       async function taiDuLieu() {
         setDangTai(true);
-
         setThongBaoLoi("");
-
         setHoSo(null);
-
         setDanhSachBaiViet([]);
-
         setTabHienTai("bai-viet");
-
         setDanhSachDaThich([]);
-
         setTongDaThich(0);
-
         setDaTaiDaThich(false);
 
         try {
           const [duLieuHoSo, duLieuBaiViet] = await Promise.all([
             layHoSoTheoTenDangNhap(tenDangNhap),
-
             layBaiVietTheoNguoiDung(
               tenDangNhap,
               1,
@@ -238,13 +182,9 @@ function HoSo() {
           }
 
           setHoSo(duLieuHoSo);
-
           setDanhSachBaiViet(duLieuBaiViet.danhSach || []);
-
           setTrangHienTai(duLieuBaiViet.trang || 1);
-
           setTongSoTrang(duLieuBaiViet.tongSoTrang || 0);
-
           setTongSoBaiViet(duLieuBaiViet.tongSoKetQua || 0);
         } catch (error) {
           if (boDieuKhien.signal.aborted) {
@@ -268,10 +208,6 @@ function HoSo() {
     [tenDangNhap],
   );
 
-  // ==========================================
-  // 6. ĐỒNG BỘ HỒ SƠ VÀ CONTEXT
-  // ==========================================
-
   function capNhatHoSoGiaoDien(duLieuMoi) {
     setHoSo(duLieuMoi);
 
@@ -280,21 +216,11 @@ function HoSo() {
     }
   }
 
-  // ==========================================
-  // 7. CẬP NHẬT HỒ SƠ
-  // ==========================================
-
   function xuLyCapNhatHoSoThanhCong(duLieuMoi) {
     capNhatHoSoGiaoDien(duLieuMoi);
-
     setMoSuaHoSo(false);
-
     setThongBao("Cập nhật hồ sơ thành công.");
   }
-
-  // ==========================================
-  // 8. KIỂM TRA FILE ẢNH
-  // ==========================================
 
   function kiemTraFileAnh(file) {
     if (!file) {
@@ -316,14 +242,8 @@ function HoSo() {
     return "";
   }
 
-  // ==========================================
-  // 9. UPLOAD AVATAR HOẶC COVER
-  // ==========================================
-
   async function xuLyUploadAnh(event, loaiAnh) {
     const file = event.target.files?.[0];
-
-    // Reset input để có thể chọn lại cùng một file.
     event.target.value = "";
 
     if (!file) {
@@ -340,8 +260,6 @@ function HoSo() {
     setThongBaoLoi("");
 
     const formData = new FormData();
-
-    // Controller backend yêu cầu tên trường "tep".
     formData.append("tep", file);
 
     const laAvatar = loaiAnh === "avatar";
@@ -358,7 +276,6 @@ function HoSo() {
         : await capNhatAnhBia(formData);
 
       capNhatHoSoGiaoDien(ketQua);
-
       setThongBao(
         laAvatar ? "Đổi ảnh đại diện thành công." : "Đổi ảnh bìa thành công.",
       );
@@ -369,10 +286,6 @@ function HoSo() {
       setDangTaiAnhBia(false);
     }
   }
-
-  // ==========================================
-  // 10. XÓA AVATAR HOẶC COVER
-  // ==========================================
 
   async function xuLyXoaAnh(loaiAnh) {
     const laAvatar = loaiAnh === "avatar";
@@ -394,7 +307,6 @@ function HoSo() {
       const ketQua = laAvatar ? await xoaAnhDaiDien() : await xoaAnhBia();
 
       capNhatHoSoGiaoDien(ketQua);
-
       setThongBao(laAvatar ? "Đã xóa ảnh đại diện." : "Đã xóa ảnh bìa.");
     } catch (error) {
       setThongBaoLoi(layThongBaoLoi(error));
@@ -402,10 +314,6 @@ function HoSo() {
       setDangXoaAnh(false);
     }
   }
-
-  // ==========================================
-  // 11. XỬ LÝ THEO DÕI
-  // ==========================================
 
   function xuLyCapNhatTheoDoi(ketQua) {
     setHoSo(function (hoSoCu) {
@@ -426,10 +334,6 @@ function HoSo() {
     );
   }
 
-  // ==========================================
-  // 12. TẢI THÊM BÀI VIẾT
-  // ==========================================
-
   async function xuLyTaiThemBaiViet() {
     if (dangTaiThem || trangHienTai >= tongSoTrang) {
       return;
@@ -440,7 +344,6 @@ function HoSo() {
 
     try {
       const trangTiepTheo = trangHienTai + 1;
-
       const ketQua = await layBaiVietTheoNguoiDung(
         tenDangNhap,
         trangTiepTheo,
@@ -462,7 +365,6 @@ function HoSo() {
       });
 
       setTrangHienTai(ketQua.trang || trangTiepTheo);
-
       setTongSoTrang(ketQua.tongSoTrang || 0);
     } catch (error) {
       setThongBaoLoi(layThongBaoLoi(error));
@@ -470,10 +372,6 @@ function HoSo() {
       setDangTaiThem(false);
     }
   }
-
-  // ==========================================
-  // 13. CẬP NHẬT HOẶC XÓA BÀI VIẾT
-  // ==========================================
 
   function xuLyCapNhatBaiViet(baiVietMoi) {
     function thayBaiViet(danhSachCu) {
@@ -487,9 +385,7 @@ function HoSo() {
     }
 
     setDanhSachBaiViet(thayBaiViet);
-
     setDanhSachDaThich(thayBaiViet);
-
     setThongBao("Đã cập nhật bài viết.");
   }
 
@@ -502,7 +398,6 @@ function HoSo() {
 
     setDanhSachBaiViet(boBaiViet);
 
-    // Nếu bài đang nằm trong tab "Đã thích" thì bỏ luôn ở đó.
     const namTrongDaThich = danhSachDaThich.some(function (baiViet) {
       return baiViet.maBaiViet === maBaiViet;
     });
@@ -521,10 +416,6 @@ function HoSo() {
 
     setThongBao("Đã xóa bài viết.");
   }
-
-  // ==========================================
-  // 13B. TAB "ĐÃ THÍCH"
-  // ==========================================
 
   async function taiDaThich(trang = 1) {
     const laTrangDau = trang === 1;
@@ -562,11 +453,8 @@ function HoSo() {
       });
 
       setTrangDaThich(ketQua.trang || trang);
-
       setTongTrangDaThich(ketQua.tongSoTrang || 0);
-
       setTongDaThich(ketQua.tongSoKetQua || 0);
-
       setDaTaiDaThich(true);
     } catch (error) {
       setThongBaoLoi(layThongBaoLoi(error));
@@ -582,19 +470,12 @@ function HoSo() {
     }
 
     setTabHienTai(tab);
-
     setThongBaoLoi("");
 
-    // Mỗi lần mở tab "Đã thích" tải lại để khớp với những gì
-    // vừa thích / bỏ thích ở tab bài viết.
     if (tab === "da-thich") {
       taiDaThich(1);
     }
   }
-
-  // ==========================================
-  // 14. ẨN THÔNG BÁO
-  // ==========================================
 
   useEffect(
     function () {
@@ -613,23 +494,13 @@ function HoSo() {
     [thongBao],
   );
 
-  // ==========================================
-  // 15. GIAO DIỆN
-  // ==========================================
-
   const laTaiKhoanCuaToi = Boolean(hoSo?.laTaiKhoanCuaToi);
-
-  // Chỉ chủ tài khoản mới thấy tab "Đã thích".
   const dangXemDaThich = laTaiKhoanCuaToi && tabHienTai === "da-thich";
-
   const danhSachHienThi = dangXemDaThich ? danhSachDaThich : danhSachBaiViet;
-
   const conTrangTiep = dangXemDaThich
     ? trangDaThich < tongTrangDaThich
     : trangHienTai < tongSoTrang;
-
   const dangTaiThemHienTai = dangXemDaThich ? dangTaiThemDaThich : dangTaiThem;
-
   const dangTaiLanDau =
     dangXemDaThich && dangTaiDaThich && danhSachDaThich.length === 0;
 
@@ -655,56 +526,35 @@ function HoSo() {
   return (
     <>
       <div>
-        {/* Loading hồ sơ */}
-
         {dangTai && <HoSoSkeleton />}
 
-        {/* Lỗi */}
-
         {!dangTai && thongBaoLoi && !hoSo && (
-          <div className="mx-5 my-8 rounded-2xl border border-red-200 bg-red-50 p-5">
-            <div className="flex items-start gap-3">
-              <AlertCircle size={21} className="shrink-0 text-red-500" />
-
-              <div>
-                <p className="text-sm font-bold text-red-700">
-                  Không thể tải hồ sơ
-                </p>
-
-                <p className="mt-2 text-sm leading-6 text-red-600">
-                  {thongBaoLoi}
-                </p>
-
-                <button
-                  type="button"
-                  onClick={function () {
-                    navigate("/tim-kiem");
-                  }}
-                  className="mt-4 text-sm font-semibold text-red-700 underline"
-                >
-                  Quay lại tìm kiếm
-                </button>
-              </div>
-            </div>
+          <div className="px-4 py-8 sm:px-5">
+            <AlertBanner
+              variant="error"
+              title="Không thể tải hồ sơ"
+              message={thongBaoLoi}
+              onRetry={function () {
+                navigate("/tim-kiem");
+              }}
+              retryLabel="Quay lại tìm kiếm"
+            />
           </div>
         )}
-
-        {/* Hồ sơ */}
 
         {!dangTai && hoSo && (
           <>
             {/* ẢNH BÌA */}
-
             <section className="relative">
-              <div className="relative h-44 overflow-hidden bg-neutral-200 md:h-60">
+              <div className="relative h-44 overflow-hidden bg-surface-subtle md:h-60">
                 {hoSo.anhBiaUrl ? (
                   <img
                     src={hoSo.anhBiaUrl}
-                    alt="Ảnh bìa"
-                    className="h-full w-full object-cover transition duration-700 hover:scale-105"
+                    alt={`Ảnh bìa của ${hoSo.hoTen}`}
+                    className="h-full w-full object-cover transition duration-700 hover:scale-[1.03]"
                   />
                 ) : (
-                  <div className="h-full w-full cover-animated" />
+                  <div className="cover-animated h-full w-full" />
                 )}
 
                 {laTaiKhoanCuaToi && (
@@ -725,15 +575,21 @@ function HoSo() {
                       onClick={function () {
                         inputAnhBiaRef.current?.click();
                       }}
-                      className="flex items-center gap-2 rounded-xl bg-white/95 px-3 py-2.5 text-xs font-semibold text-neutral-800 shadow transition hover:bg-white disabled:opacity-50"
+                      className="flex min-h-9 items-center gap-2 rounded-xl border border-border-subtle bg-surface-card/95 px-3 py-2 text-xs font-semibold text-ink-primary shadow-md backdrop-blur-md transition hover:bg-surface-card disabled:opacity-50"
                     >
                       {dangTaiAnhBia ? (
-                        <LoaderCircle size={16} className="animate-spin" />
+                        <LoaderCircle
+                          size={15}
+                          className="animate-spin"
+                          aria-hidden="true"
+                        />
                       ) : (
-                        <Camera size={16} />
+                        <Camera size={15} aria-hidden="true" />
                       )}
 
-                      {hoSo.anhBiaUrl ? "Thay ảnh bìa" : "Thêm ảnh bìa"}
+                      <span>
+                        {hoSo.anhBiaUrl ? "Thay ảnh bìa" : "Thêm ảnh bìa"}
+                      </span>
                     </button>
 
                     {hoSo.anhBiaUrl && (
@@ -743,10 +599,11 @@ function HoSo() {
                         onClick={function () {
                           xuLyXoaAnh("cover");
                         }}
-                        className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/95 text-red-600 shadow transition hover:bg-red-50 disabled:opacity-50"
+                        className="flex h-9 w-9 items-center justify-center rounded-xl border border-border-subtle bg-surface-card/95 text-danger-text shadow-md backdrop-blur-md transition hover:bg-danger-bg disabled:opacity-50"
+                        aria-label="Xóa ảnh bìa"
                         title="Xóa ảnh bìa"
                       >
-                        <Trash2 size={16} />
+                        <Trash2 size={15} aria-hidden="true" />
                       </button>
                     )}
                   </div>
@@ -755,17 +612,15 @@ function HoSo() {
             </section>
 
             {/* THÔNG TIN HỒ SƠ */}
-
-            <section className="border-b border-neutral-100 px-5 pb-6">
+            <section className="border-b border-border-subtle px-4 pb-6 sm:px-5">
               <div className="flex items-end justify-between gap-3">
                 {/* AVATAR */}
-
                 <div className="relative -mt-14">
                   <Avatar
                     src={hoSo.anhDaiDienUrl}
                     name={hoSo.hoTen}
                     size="h-28 w-28"
-                    className="border-4 border-white shadow-sm animate-pop"
+                    className="animate-pop border-4 border-surface-card shadow-md"
                   />
 
                   {laTaiKhoanCuaToi && (
@@ -786,13 +641,18 @@ function HoSo() {
                         onClick={function () {
                           inputAvatarRef.current?.click();
                         }}
-                        className="absolute bottom-0 right-0 flex h-9 w-9 items-center justify-center rounded-full border-2 border-white bg-black text-white shadow transition hover:bg-neutral-800 disabled:opacity-50"
+                        className="absolute bottom-0 right-0 flex h-9 w-9 items-center justify-center rounded-full border-2 border-surface-card bg-accent-solid text-on-accent shadow-md transition hover:bg-accent-hover disabled:opacity-50"
+                        aria-label="Thay ảnh đại diện"
                         title="Thay ảnh đại diện"
                       >
                         {dangTaiAvatar ? (
-                          <LoaderCircle size={16} className="animate-spin" />
+                          <LoaderCircle
+                            size={15}
+                            className="animate-spin"
+                            aria-hidden="true"
+                          />
                         ) : (
-                          <Camera size={16} />
+                          <Camera size={15} aria-hidden="true" />
                         )}
                       </button>
 
@@ -803,10 +663,11 @@ function HoSo() {
                           onClick={function () {
                             xuLyXoaAnh("avatar");
                           }}
-                          className="absolute -right-2 -top-2 flex h-7 w-7 items-center justify-center rounded-full border border-neutral-200 bg-white text-red-500 shadow-sm"
+                          className="absolute -right-1 -top-1 flex h-8 w-8 items-center justify-center rounded-full border border-border-subtle bg-surface-card text-danger-text shadow-sm transition hover:bg-danger-bg disabled:opacity-50"
+                          aria-label="Xóa ảnh đại diện"
                           title="Xóa ảnh đại diện"
                         >
-                          <Trash2 size={13} />
+                          <Trash2 size={13} aria-hidden="true" />
                         </button>
                       )}
                     </>
@@ -814,7 +675,6 @@ function HoSo() {
                 </div>
 
                 {/* NÚT HỒ SƠ */}
-
                 <div className="flex flex-wrap items-center justify-end gap-2 pb-1">
                   {laTaiKhoanCuaToi ? (
                     <button
@@ -822,10 +682,10 @@ function HoSo() {
                       onClick={function () {
                         setMoSuaHoSo(true);
                       }}
-                      className="flex items-center gap-2 rounded-xl border border-neutral-200 bg-white px-4 py-2.5 text-sm font-semibold text-neutral-800 transition hover:bg-neutral-100"
+                      className="flex min-h-10 items-center gap-2 rounded-xl border border-border-control bg-surface-card px-4 py-2 text-sm font-semibold text-ink-primary transition hover:bg-surface-hover"
                     >
-                      <Pencil size={16} />
-                      Chỉnh sửa hồ sơ
+                      <Pencil size={15} aria-hidden="true" />
+                      <span>Chỉnh sửa hồ sơ</span>
                     </button>
                   ) : (
                     <div className="flex flex-wrap gap-2">
@@ -836,10 +696,10 @@ function HoSo() {
                             `/chat?nguoiDung=${encodeURIComponent(hoSo.maNguoiDung)}`,
                           );
                         }}
-                        className="flex items-center gap-2 rounded-xl bg-black px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-neutral-800"
+                        className="flex min-h-10 items-center gap-2 rounded-xl bg-accent-solid px-4 py-2 text-sm font-semibold text-on-accent transition hover:bg-accent-hover"
                       >
-                        <MessageCircle size={16} />
-                        Nhắn tin
+                        <MessageCircle size={16} aria-hidden="true" />
+                        <span>Nhắn tin</span>
                       </button>
                       <NutTheoDoi
                         tenDangNhap={hoSo.tenDangNhap}
@@ -852,21 +712,19 @@ function HoSo() {
               </div>
 
               {/* Họ tên và username */}
-
               <div className="mt-5">
-                <h2 className="text-2xl font-black tracking-tight text-neutral-950">
+                <h2 className="text-2xl font-black tracking-tight text-ink-primary">
                   {hoSo.hoTen}
                 </h2>
 
-                <p className="mt-1 text-sm text-neutral-500">
+                <p className="mt-0.5 text-sm text-ink-subtle">
                   @{hoSo.tenDangNhap}
                 </p>
               </div>
 
               {/* Tiểu sử */}
-
               {hoSo.tieuSu ? (
-                <p className="mt-4 whitespace-pre-wrap break-words text-sm leading-7 text-neutral-700">
+                <p className="mt-4 whitespace-pre-wrap break-words text-sm leading-7 text-ink-secondary">
                   {hoSo.tieuSu}
                 </p>
               ) : laTaiKhoanCuaToi ? (
@@ -875,38 +733,38 @@ function HoSo() {
                   onClick={function () {
                     setMoSuaHoSo(true);
                   }}
-                  className="mt-4 text-sm text-neutral-400 hover:text-black"
+                  className="mt-4 text-sm font-medium text-ink-subtle underline-offset-4 hover:text-ink-primary hover:underline"
                 >
                   Thêm tiểu sử để giới thiệu về bạn.
                 </button>
               ) : (
-                <p className="mt-4 text-sm text-neutral-400">
+                <p className="mt-4 text-sm text-ink-subtle">
                   Người dùng chưa cập nhật tiểu sử.
                 </p>
               )}
 
               {/* Ngày tham gia */}
-
-              <div className="mt-4 flex items-center gap-2 text-xs text-neutral-400">
-                <CalendarDays size={15} />
-                Tham gia MurMur vào {dinhDangNgay(hoSo.ngayThamGia)}
+              <div className="mt-4 flex items-center gap-2 text-xs text-ink-subtle">
+                <CalendarDays size={15} aria-hidden="true" />
+                <span>
+                  Tham gia MurMur vào {dinhDangNgay(hoSo.ngayThamGia)}
+                </span>
               </div>
 
               {/* THỐNG KÊ */}
-
-              <div className="mt-6 flex flex-wrap items-center gap-6">
+              <div className="mt-5 flex flex-wrap items-center gap-6">
                 <button
                   type="button"
                   onClick={function () {
                     setLoaiDanhSach("followers");
                   }}
-                  className="text-left transition hover:opacity-60"
+                  className="min-h-10 rounded-lg px-1 text-left transition hover:opacity-75"
                 >
-                  <span className="font-bold text-neutral-950">
+                  <span className="font-bold tabular-nums text-ink-primary">
                     <DemSo soLuong={hoSo.soNguoiTheoDoi} />
                   </span>
 
-                  <span className="ml-1 text-sm text-neutral-500">
+                  <span className="ml-1.5 text-sm text-ink-muted">
                     Người theo dõi
                   </span>
                 </button>
@@ -916,13 +774,13 @@ function HoSo() {
                   onClick={function () {
                     setLoaiDanhSach("following");
                   }}
-                  className="text-left transition hover:opacity-60"
+                  className="min-h-10 rounded-lg px-1 text-left transition hover:opacity-75"
                 >
-                  <span className="font-bold text-neutral-950">
+                  <span className="font-bold tabular-nums text-ink-primary">
                     <DemSo soLuong={hoSo.soDangTheoDoi} />
                   </span>
 
-                  <span className="ml-1 text-sm text-neutral-500">
+                  <span className="ml-1.5 text-sm text-ink-muted">
                     Đang theo dõi
                   </span>
                 </button>
@@ -930,33 +788,37 @@ function HoSo() {
             </section>
 
             {/* TAB BÀI VIẾT / ĐÃ THÍCH */}
-
             <section>
-              <div className="flex border-b border-neutral-100">
+              <div
+                role="tablist"
+                aria-label="Danh mục bài viết trên hồ sơ"
+                className="flex border-b border-border-subtle"
+              >
                 {cacTab.map(function (tab) {
                   const Icon = tab.icon;
-
                   const dangChon = tab.ma === tabHienTai;
 
                   return (
                     <button
                       key={tab.ma}
                       type="button"
+                      role="tab"
+                      aria-selected={dangChon}
                       onClick={function () {
                         chuyenTab(tab.ma);
                       }}
-                      className={`relative flex flex-1 items-center justify-center gap-2 px-5 py-4 text-sm font-bold transition-colors ${
+                      className={`relative flex min-h-12 flex-1 items-center justify-center gap-2 px-5 py-3.5 text-sm font-bold transition-colors ${
                         dangChon
-                          ? "text-neutral-950"
-                          : "text-neutral-400 hover:text-neutral-700"
+                          ? "text-ink-primary"
+                          : "text-ink-subtle hover:text-ink-secondary"
                       }`}
                     >
-                      <Icon size={17} />
+                      <Icon size={16} aria-hidden="true" />
 
-                      {tab.nhan}
+                      <span>{tab.nhan}</span>
 
                       {tab.so !== null && (
-                        <span className="text-xs font-medium text-neutral-400">
+                        <span className="text-xs font-medium tabular-nums text-ink-subtle">
                           {Number(tab.so).toLocaleString("vi-VN")}
                         </span>
                       )}
@@ -964,7 +826,7 @@ function HoSo() {
                       {dangChon && (
                         <motion.span
                           layoutId="gach-chan-tab-ho-so"
-                          className="absolute inset-x-6 bottom-0 h-[3px] rounded-full bg-black"
+                          className="murmur-indicator absolute inset-x-6 bottom-0 h-[3px] rounded-full bg-accent-solid"
                           transition={{
                             type: "spring",
                             stiffness: 500,
@@ -978,52 +840,47 @@ function HoSo() {
               </div>
 
               {dangXemDaThich && (
-                <p className="border-b border-neutral-100 px-5 py-2.5 text-xs text-neutral-400">
+                <p className="border-b border-border-subtle bg-surface-subtle/35 px-4 py-2.5 text-xs text-ink-subtle sm:px-5">
                   Chỉ mình bạn nhìn thấy mục này.
                 </p>
               )}
 
               {thongBaoLoi && (
-                <div className="mx-5 mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-600">
-                  {thongBaoLoi}
+                <div className="px-4 pt-4 sm:px-5">
+                  <AlertBanner variant="error" message={thongBaoLoi} />
                 </div>
               )}
 
               {dangTaiLanDau ? (
-                <div className="py-16 text-center">
+                <div
+                  role="status"
+                  aria-busy="true"
+                  className="py-16 text-center text-ink-muted"
+                >
                   <LoaderCircle
                     size={25}
-                    className="mx-auto animate-spin text-neutral-400"
+                    className="mx-auto animate-spin"
+                    aria-hidden="true"
                   />
 
-                  <p className="mt-3 text-sm text-neutral-400">
-                    Đang tải bài viết đã thích...
-                  </p>
+                  <p className="mt-3 text-sm">Đang tải bài viết đã thích...</p>
                 </div>
               ) : danhSachHienThi.length === 0 ? (
-                <div className="px-5 py-16 text-center">
-                  <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-neutral-100 text-neutral-400">
-                    {dangXemDaThich ? (
-                      <Heart size={29} />
-                    ) : (
-                      <FileText size={29} />
-                    )}
-                  </div>
-
-                  <h4 className="mt-4 font-bold text-neutral-900">
-                    {dangXemDaThich
+                <EmptyState
+                  icon={dangXemDaThich ? Heart : FileText}
+                  title={
+                    dangXemDaThich
                       ? "Chưa có bài viết đã thích"
-                      : "Chưa có bài viết"}
-                  </h4>
-
-                  <p className="mt-2 text-sm text-neutral-500">
-                    {dangXemDaThich
+                      : "Chưa có bài viết"
+                  }
+                  description={
+                    dangXemDaThich
                       ? "Những bài viết bạn thích sẽ xuất hiện ở đây."
                       : laTaiKhoanCuaToi
                         ? "Hãy chia sẻ bài viết đầu tiên của bạn."
-                        : "Người dùng này chưa đăng bài viết nào."}
-                  </p>
-                </div>
+                        : "Người dùng này chưa đăng bài viết nào."
+                  }
+                />
               ) : (
                 <div key={tabHienTai}>
                   {danhSachHienThi.map(function (baiViet) {
@@ -1052,13 +909,21 @@ function HoSo() {
                         xuLyTaiThemBaiViet();
                       }
                     }}
-                    className="inline-flex items-center justify-center gap-2 rounded-xl border border-neutral-200 px-5 py-3 text-sm font-semibold text-neutral-700 transition hover:bg-neutral-100 disabled:opacity-50"
+                    className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border-control bg-surface-card px-5 py-2.5 text-sm font-semibold text-ink-primary transition hover:bg-surface-hover disabled:opacity-50"
                   >
-                    {dangTaiThemHienTai ? (
-                      <LoaderCircle size={17} className="animate-spin" />
-                    ) : null}
+                    {dangTaiThemHienTai && (
+                      <LoaderCircle
+                        size={17}
+                        className="animate-spin"
+                        aria-hidden="true"
+                      />
+                    )}
 
-                    {dangTaiThemHienTai ? "Đang tải..." : "Tải thêm bài viết"}
+                    <span>
+                      {dangTaiThemHienTai
+                        ? "Đang tải..."
+                        : "Tải thêm bài viết"}
+                    </span>
                   </button>
                 </div>
               )}
@@ -1066,8 +931,6 @@ function HoSo() {
           </>
         )}
       </div>
-
-      {/* Modal sửa hồ sơ */}
 
       {moSuaHoSo && hoSo && (
         <ChinhSuaHoSoModal
@@ -1078,8 +941,6 @@ function HoSo() {
           onCapNhatThanhCong={xuLyCapNhatHoSoThanhCong}
         />
       )}
-
-      {/* Modal follower/following */}
 
       {loaiDanhSach && hoSo && (
         <DanhSachTheoDoiModal
@@ -1092,16 +953,7 @@ function HoSo() {
         />
       )}
 
-      {/* Thông báo */}
-
-      {thongBao && (
-        <div
-          role="status"
-          className="fixed bottom-20 left-1/2 z-[170] -translate-x-1/2 rounded-xl bg-neutral-950 px-5 py-3 text-sm font-medium text-white shadow-xl lg:bottom-8"
-        >
-          {thongBao}
-        </div>
-      )}
+      <Toast message={thongBao} />
     </>
   );
 }

@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { DropdownMenu } from "radix-ui";
 import { AnimatePresence, motion } from "motion/react";
-import { createBurst } from "../../effects/sampleAnimations";
 import { IconButton } from "@animate-ui/react/primitives/buttons/icon";
-
 import {
   Heart,
   MessageCircle,
@@ -15,101 +14,40 @@ import {
 } from "lucide-react";
 
 import { thichBaiViet, boThichBaiViet, xoaBaiViet } from "../../api/baiVietApi";
-
+import { createBurst } from "../../effects/sampleAnimations";
+import { thoiGianTuongDoi } from "../../utils/thoiGian";
 import Avatar from "../common/Avatar";
-
+import AlertBanner from "../common/AlertBanner";
 import BinhLuanSection from "../binh-luan/BinhLuanSection";
-
 import ChinhSuaBaiVietModal from "./ChinhSuaBaiVietModal";
-
 import ChiaSeModal from "./ChiaSeModal";
-
 import CarouselAnh from "./CarouselAnh";
-
-// ==========================================
-// HÀM ĐỊNH DẠNG THỜI GIAN
-// ==========================================
-
-function dinhDangThoiGian(ngayTao) {
-  const thoiDiem = new Date(ngayTao).getTime();
-
-  if (!Number.isFinite(thoiDiem)) {
-    return "";
-  }
-
-  const chenhLech = Date.now() - thoiDiem;
-
-  const phut = Math.floor(chenhLech / 60000);
-  const gio = Math.floor(chenhLech / 3600000);
-  const ngay = Math.floor(chenhLech / 86400000);
-
-  if (chenhLech < 60000) {
-    return "Vừa xong";
-  }
-
-  if (phut < 60) {
-    return `${phut} phút trước`;
-  }
-
-  if (gio < 24) {
-    return `${gio} giờ trước`;
-  }
-
-  if (ngay < 7) {
-    return `${ngay} ngày trước`;
-  }
-
-  return new Intl.DateTimeFormat("vi-VN", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-  }).format(new Date(ngayTao));
-}
-
-// ==========================================
-// COMPONENT BÀI VIẾT
-// ==========================================
+import XemAnhModal from "./XemAnhModal";
 
 function BaiVietCard({ baiViet, nguoiDung, onCapNhat, onXoa }) {
-  // Trạng thái tương tác.
   const [daThich, setDaThich] = useState(baiViet.daThich);
-
   const [soLuotThich, setSoLuotThich] = useState(baiViet.soLuotThich);
-
   const [soBinhLuan, setSoBinhLuan] = useState(baiViet.soBinhLuan);
-
   const [soLuotChiaSe, setSoLuotChiaSe] = useState(baiViet.soLuotChiaSe);
-
   const [daChiaSeLai, setDaChiaSeLai] = useState(baiViet.daChiaSeLai);
 
-  // Trạng thái loading.
   const [dangThich, setDangThich] = useState(false);
-
   const [dangXoaBaiViet, setDangXoaBaiViet] = useState(false);
 
-  // Mở các khu vực.
   const [moBinhLuan, setMoBinhLuan] = useState(false);
-
-  const [moMenu, setMoMenu] = useState(false);
-
   const [moSuaBaiViet, setMoSuaBaiViet] = useState(false);
-
   const [moChiaSe, setMoChiaSe] = useState(false);
+  const [anhXemIndex, setAnhXemIndex] = useState(null);
 
-  // Thông báo lỗi tương tác.
   const [thongBaoLoi, setThongBaoLoi] = useState("");
 
   // Đồng bộ khi bài viết từ API được cập nhật.
   useEffect(
     function () {
       setDaThich(baiViet.daThich);
-
       setSoLuotThich(baiViet.soLuotThich);
-
       setSoBinhLuan(baiViet.soBinhLuan);
-
       setSoLuotChiaSe(baiViet.soLuotChiaSe);
-
       setDaChiaSeLai(baiViet.daChiaSeLai);
     },
     [
@@ -122,29 +60,21 @@ function BaiVietCard({ baiViet, nguoiDung, onCapNhat, onXoa }) {
   );
 
   const nguoiDang = baiViet.nguoiDang || {};
-
   const danhSachAnh = baiViet.danhSachAnh || [];
-
-  // Chỉ chủ sở hữu mới được sửa hoặc xóa.
   const laChuBaiViet = nguoiDung?.maNguoiDung === nguoiDang.maNguoiDung;
 
-  // ==========================================
-  // 1. THÍCH / BỎ THÍCH
-  // ==========================================
-
-  async function xuLyThich() {
+  async function xuLyThich(event) {
     if (dangThich) {
       return;
     }
 
+    const buttonRect = event.currentTarget?.getBoundingClientRect();
     const trangThaiCu = daThich;
 
     setDangThich(true);
     setThongBaoLoi("");
 
-    // Cập nhật giao diện trước, gọi API sau.
     setDaThich(!trangThaiCu);
-
     setSoLuotThich(function (soLuongCu) {
       return Math.max(0, soLuongCu + (trangThaiCu ? -1 : 1));
     });
@@ -155,17 +85,16 @@ function BaiVietCard({ baiViet, nguoiDung, onCapNhat, onXoa }) {
         : await thichBaiViet(baiViet.maBaiViet);
 
       setDaThich(ketQua.daThich);
-
       setSoLuotThich(ketQua.soLuotThich);
-      if (!trangThaiCu) {
-        const button = document.activeElement;
-        const rect = button?.getBoundingClientRect();
-        if (rect) createBurst(rect.left + rect.width / 2, rect.top + rect.height / 2);
+
+      if (!trangThaiCu && buttonRect) {
+        createBurst(
+          buttonRect.left + buttonRect.width / 2,
+          buttonRect.top + buttonRect.height / 2,
+        );
       }
     } catch (error) {
-      // Nếu API lỗi, trả giao diện về trạng thái cũ.
       setDaThich(trangThaiCu);
-
       setSoLuotThich(function (soLuongCu) {
         return Math.max(0, soLuongCu + (trangThaiCu ? 1 : -1));
       });
@@ -182,10 +111,6 @@ function BaiVietCard({ baiViet, nguoiDung, onCapNhat, onXoa }) {
     }
   }
 
-  // ==========================================
-  // 2. XÓA BÀI VIẾT
-  // ==========================================
-
   async function xuLyXoaBaiViet() {
     const xacNhan = window.confirm("Bạn có chắc chắn muốn xóa bài viết này?");
 
@@ -198,7 +123,6 @@ function BaiVietCard({ baiViet, nguoiDung, onCapNhat, onXoa }) {
 
     try {
       await xoaBaiViet(baiViet.maBaiViet);
-
       onXoa(baiViet.maBaiViet);
     } catch (error) {
       const duLieuLoi = error.response?.data;
@@ -211,20 +135,10 @@ function BaiVietCard({ baiViet, nguoiDung, onCapNhat, onXoa }) {
     }
   }
 
-  // ==========================================
-  // 3. CẬP NHẬT BÀI VIẾT
-  // ==========================================
-
   function xuLyCapNhatThanhCong(ketQua) {
     onCapNhat(ketQua);
-
     setMoSuaBaiViet(false);
-    setMoMenu(false);
   }
-
-  // ==========================================
-  // 4. CẬP NHẬT SỐ LƯỢT CHIA SẺ
-  // ==========================================
 
   function xuLyChiaSeThanhCong(ketQua) {
     if (ketQua.loaiChiaSe === "chia_se_lai") {
@@ -232,7 +146,6 @@ function BaiVietCard({ baiViet, nguoiDung, onCapNhat, onXoa }) {
         setSoLuotChiaSe(function (soLuongCu) {
           return soLuongCu + 1;
         });
-
         setDaChiaSeLai(true);
       }
     }
@@ -241,7 +154,6 @@ function BaiVietCard({ baiViet, nguoiDung, onCapNhat, onXoa }) {
       setSoLuotChiaSe(function (soLuongCu) {
         return Math.max(0, soLuongCu - 1);
       });
-
       setDaChiaSeLai(false);
     }
 
@@ -252,120 +164,119 @@ function BaiVietCard({ baiViet, nguoiDung, onCapNhat, onXoa }) {
     }
   }
 
-  // ==========================================
-  // 5. GIAO DIỆN
-  // ==========================================
+  const hoSoUrl = `/ho-so/${encodeURIComponent(nguoiDang.tenDangNhap || "")}`;
 
   return (
-    <motion.article
-      initial={{ opacity: 0, y: 14 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -10 }}
-      transition={{ duration: 0.25, ease: "easeOut" }}
-      data-reveal="post"
-      className="relative border-b border-neutral-100 bg-white px-5 py-6 transition hover:bg-neutral-50/40"
-    >
-      {/* ================================ */}
-      {/* HEADER BÀI VIẾT */}
-      {/* ================================ */}
-
+    <article className="relative border-b border-border-subtle bg-surface-card px-4 py-5 transition-colors hover:bg-surface-subtle/35 sm:px-5 sm:py-6">
       <div className="flex items-start gap-3">
         <Link
-          to={`/ho-so/${encodeURIComponent(nguoiDang.tenDangNhap)}`}
-          className="shrink-0 transition-opacity hover:opacity-80"
+          to={hoSoUrl}
+          className="shrink-0 rounded-full transition-opacity hover:opacity-85"
         >
           <Avatar src={nguoiDang.duongDanAnhDaiDien} name={nguoiDang.hoTen} />
         </Link>
 
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
+          {/* Header bài viết */}
+          <div className="flex items-center gap-1.5 sm:gap-2">
             <Link
-              to={`/ho-so/${encodeURIComponent(nguoiDang.tenDangNhap)}`}
-              className="truncate text-sm font-bold text-neutral-950 hover:underline"
+              to={hoSoUrl}
+              className="truncate text-sm font-bold text-ink-primary underline-offset-4 hover:underline"
             >
               {nguoiDang.hoTen || "Người dùng MurMur"}
             </Link>
 
             <Link
-              to={`/ho-so/${encodeURIComponent(nguoiDang.tenDangNhap)}`}
-              className="truncate text-xs text-neutral-400 hover:underline"
+              to={hoSoUrl}
+              className="hidden truncate text-xs text-ink-subtle hover:underline sm:inline"
             >
               @{nguoiDang.tenDangNhap}
             </Link>
 
-            <span className="text-xs text-neutral-300">·</span>
-
-            <span className="shrink-0 text-xs text-neutral-400">
-              {dinhDangThoiGian(baiViet.ngayTao)}
+            <span className="text-xs text-ink-subtle" aria-hidden="true">
+              ·
             </span>
 
-            {/* Menu bài viết */}
+            <span className="shrink-0 text-xs text-ink-subtle">
+              {thoiGianTuongDoi(baiViet.ngayTao)}
+            </span>
 
+            {/* Menu bài viết (Radix DropdownMenu hỗ trợ keyboard + click ngoài + Esc) */}
             {laChuBaiViet && (
-              <div className="relative ml-auto shrink-0">
-                <button
-                  type="button"
-                  onClick={function () {
-                    setMoMenu(!moMenu);
-                  }}
-                  className="flex h-8 w-8 items-center justify-center rounded-full text-neutral-400 transition hover:bg-neutral-100 hover:text-black"
-                  aria-label="Tùy chọn bài viết"
-                >
-                  <MoreHorizontal size={19} />
-                </button>
-
-                {moMenu && (
-                  <div className="absolute right-0 top-9 z-30 w-44 overflow-hidden rounded-xl border border-neutral-200 bg-white p-1 shadow-xl">
+              <div className="ml-auto shrink-0">
+                <DropdownMenu.Root modal={false}>
+                  <DropdownMenu.Trigger asChild>
                     <button
                       type="button"
-                      onClick={function () {
-                        setMoSuaBaiViet(true);
-                        setMoMenu(false);
-                      }}
-                      className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm text-neutral-700 hover:bg-neutral-100"
+                      className="flex h-9 w-9 items-center justify-center rounded-full text-ink-muted transition hover:bg-surface-hover hover:text-ink-primary"
+                      aria-label="Tùy chọn bài viết"
                     >
-                      <Pencil size={16} />
-                      Chỉnh sửa
+                      <MoreHorizontal size={18} aria-hidden="true" />
                     </button>
+                  </DropdownMenu.Trigger>
 
-                    <button
-                      type="button"
-                      disabled={dangXoaBaiViet}
-                      onClick={xuLyXoaBaiViet}
-                      className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm text-red-600 hover:bg-red-50 disabled:opacity-50"
+                  <DropdownMenu.Portal>
+                    <DropdownMenu.Content
+                      align="end"
+                      sideOffset={4}
+                      className="z-50 w-44 overflow-hidden rounded-xl border border-border-subtle bg-surface-card p-1 text-ink-primary shadow-xl"
                     >
-                      <Trash2 size={16} />
-                      Xóa bài viết
-                    </button>
-                  </div>
-                )}
+                      <DropdownMenu.Item
+                        onSelect={function () {
+                          setMoSuaBaiViet(true);
+                        }}
+                        className="flex min-h-10 cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-ink-secondary outline-none transition hover:bg-surface-hover focus:bg-surface-hover"
+                      >
+                        <Pencil size={15} aria-hidden="true" />
+                        <span>Chỉnh sửa</span>
+                      </DropdownMenu.Item>
+
+                      <DropdownMenu.Item
+                        disabled={dangXoaBaiViet}
+                        onSelect={xuLyXoaBaiViet}
+                        className="flex min-h-10 cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-danger-text outline-none transition hover:bg-danger-bg focus:bg-danger-bg disabled:opacity-50"
+                      >
+                        <Trash2 size={15} aria-hidden="true" />
+                        <span>Xóa bài viết</span>
+                      </DropdownMenu.Item>
+                    </DropdownMenu.Content>
+                  </DropdownMenu.Portal>
+                </DropdownMenu.Root>
               </div>
             )}
           </div>
 
-          {/* ================================ */}
-          {/* NỘI DUNG */}
-          {/* ================================ */}
+          <p className="mt-0.5 truncate text-xs text-ink-subtle sm:hidden">
+            @{nguoiDang.tenDangNhap}
+          </p>
 
+          {/* Nội dung */}
           {baiViet.noiDung && (
-            <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-7 text-neutral-800">
+            <p className="mt-2.5 whitespace-pre-wrap break-words text-[15px] leading-7 text-ink-secondary sm:text-sm">
               {baiViet.noiDung}
             </p>
           )}
 
-          {/* ================================ */}
-          {/* ẢNH BÀI VIẾT (CAROUSEL NẾU TỪ 3 ẢNH TRỞ LÊN) */}
-          {/* ================================ */}
-
+          {/* Ảnh bài viết */}
           {danhSachAnh.length >= 3 ? (
-            <CarouselAnh danhSachAnh={danhSachAnh} />
+            <CarouselAnh
+              danhSachAnh={danhSachAnh}
+              onChonAnh={function (index) {
+                setAnhXemIndex(index);
+              }}
+            />
           ) : danhSachAnh.length === 2 ? (
-            <div className="mt-4 grid grid-cols-2 gap-2 overflow-hidden rounded-2xl">
+            <div className="mt-3.5 grid grid-cols-2 gap-2 overflow-hidden rounded-2xl">
               {danhSachAnh.map(function (anh, index) {
                 return (
-                  <div
+                  <button
                     key={anh.maAnhBaiViet || index}
-                    className="aspect-square overflow-hidden rounded-xl bg-neutral-100"
+                    type="button"
+                    onClick={function () {
+                      setAnhXemIndex(index);
+                    }}
+                    aria-label={`Xem ảnh ${index + 1} phóng to`}
+                    className="aspect-square overflow-hidden rounded-xl border border-border-subtle bg-surface-subtle"
                   >
                     <img
                       src={anh.duongDanAnh}
@@ -373,114 +284,113 @@ function BaiVietCard({ baiViet, nguoiDung, onCapNhat, onXoa }) {
                       loading="lazy"
                       className="h-full w-full object-cover transition duration-300 hover:scale-[1.03]"
                     />
-                  </div>
+                  </button>
                 );
               })}
             </div>
           ) : danhSachAnh.length === 1 ? (
-            <div className="mt-4 max-h-[520px] overflow-hidden rounded-2xl bg-neutral-100">
+            <button
+              type="button"
+              onClick={function () {
+                setAnhXemIndex(0);
+              }}
+              aria-label="Xem ảnh bài viết phóng to"
+              className="mt-3.5 block w-full overflow-hidden rounded-2xl border border-border-subtle bg-surface-subtle"
+            >
               <img
                 src={danhSachAnh[0].duongDanAnh}
                 alt="Ảnh bài viết"
                 loading="lazy"
                 className="max-h-[520px] w-full object-contain transition duration-300 hover:scale-[1.01]"
               />
-            </div>
+            </button>
           ) : null}
 
-          {/* ================================ */}
-          {/* NÚT TƯƠNG TÁC */}
-          {/* ================================ */}
-
-          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-neutral-100 pt-4">
-            {/* Thích */}
-
+          {/* Nút tương tác */}
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border-subtle pt-3">
             <IconButton
               type="button"
               disabled={dangThich}
               onClick={xuLyThich}
+              aria-pressed={daThich}
               whileTap={{ scale: 0.88 }}
-              className={`flex items-center gap-2 rounded-lg px-2 py-2 text-xs font-semibold transition disabled:opacity-50 ${
+              className={`flex min-h-10 items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-semibold transition disabled:opacity-50 ${
                 daThich
-                  ? "text-red-500"
-                  : "text-neutral-500 hover:bg-neutral-100 hover:text-red-500"
+                  ? "text-like"
+                  : "text-ink-muted hover:bg-surface-hover hover:text-like"
               }`}
             >
               {dangThich ? (
-                <LoaderCircle size={18} className="animate-spin" />
+                <LoaderCircle
+                  size={17}
+                  className="animate-spin"
+                  aria-hidden="true"
+                />
               ) : (
                 <Heart
-                  size={18}
-                  className={daThich ? "fill-red-500 text-red-500 animate-pop" : ""}
+                  size={17}
+                  aria-hidden="true"
+                  className={daThich ? "animate-pop fill-current text-like" : ""}
                 />
               )}
 
-              {daThich ? "Đã thích" : "Thích"}
-
-              <span>{soLuotThich}</span>
+              <span>{daThich ? "Đã thích" : "Thích"}</span>
+              <span className="tabular-nums">{soLuotThich}</span>
             </IconButton>
-
-            {/* Bình luận */}
 
             <button
               type="button"
               onClick={function () {
                 setMoBinhLuan(!moBinhLuan);
               }}
-              className={`flex items-center gap-2 rounded-lg px-2 py-2 text-xs font-semibold transition ${
+              aria-expanded={moBinhLuan}
+              className={`flex min-h-10 items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-semibold transition ${
                 moBinhLuan
-                  ? "bg-neutral-100 text-black"
-                  : "text-neutral-500 hover:bg-neutral-100 hover:text-black"
+                  ? "bg-surface-hover text-ink-primary"
+                  : "text-ink-muted hover:bg-surface-hover hover:text-ink-primary"
               }`}
             >
-              <MessageCircle size={18} />
-              Bình luận
-              <span>{soBinhLuan}</span>
+              <MessageCircle size={17} aria-hidden="true" />
+              <span>Bình luận</span>
+              <span className="tabular-nums">{soBinhLuan}</span>
             </button>
-
-            {/* Chia sẻ */}
 
             <button
               type="button"
               onClick={function () {
                 setMoChiaSe(true);
               }}
-              className={`flex items-center gap-2 rounded-lg px-2 py-2 text-xs font-semibold transition ${
+              aria-pressed={daChiaSeLai}
+              className={`flex min-h-10 items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-semibold transition ${
                 daChiaSeLai
-                  ? "text-green-700"
-                  : "text-neutral-500 hover:bg-neutral-100 hover:text-black"
+                  ? "text-success-text"
+                  : "text-ink-muted hover:bg-surface-hover hover:text-ink-primary"
               }`}
             >
-              <Repeat2 size={18} />
-              Chia sẻ
-              <span>{soLuotChiaSe}</span>
+              <Repeat2 size={17} aria-hidden="true" />
+              <span>Chia sẻ</span>
+              <span className="tabular-nums">{soLuotChiaSe}</span>
             </button>
           </div>
 
-          {/* Lỗi thao tác */}
-
           {thongBaoLoi && (
-            <div
-              role="alert"
-              className="mt-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-600"
-            >
-              {thongBaoLoi}
-            </div>
+            <AlertBanner
+              variant="error"
+              message={thongBaoLoi}
+              className="mt-3 text-xs"
+            />
           )}
         </div>
       </div>
 
-      {/* ================================ */}
-      {/* KHU VỰC BÌNH LUẬN */}
-      {/* ================================ */}
-
+      {/* Khu vực bình luận */}
       <AnimatePresence>
         {moBinhLuan && (
           <motion.div
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: "auto" }}
             exit={{ opacity: 0, height: 0 }}
-            transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
             className="overflow-hidden"
           >
             <BinhLuanSection
@@ -496,10 +406,18 @@ function BaiVietCard({ baiViet, nguoiDung, onCapNhat, onXoa }) {
         )}
       </AnimatePresence>
 
-      {/* ================================ */}
-      {/* MODAL SỬA BÀI VIẾT */}
-      {/* ================================ */}
+      {/* Lightbox xem ảnh phóng to */}
+      {anhXemIndex !== null && (
+        <XemAnhModal
+          danhSachAnh={danhSachAnh}
+          viTriBanDau={anhXemIndex}
+          onDong={function () {
+            setAnhXemIndex(null);
+          }}
+        />
+      )}
 
+      {/* Modal sửa bài viết */}
       {moSuaBaiViet && (
         <ChinhSuaBaiVietModal
           baiViet={baiViet}
@@ -510,10 +428,7 @@ function BaiVietCard({ baiViet, nguoiDung, onCapNhat, onXoa }) {
         />
       )}
 
-      {/* ================================ */}
-      {/* MODAL CHIA SẺ */}
-      {/* ================================ */}
-
+      {/* Modal chia sẻ */}
       {moChiaSe && (
         <ChiaSeModal
           baiViet={{
@@ -527,7 +442,7 @@ function BaiVietCard({ baiViet, nguoiDung, onCapNhat, onXoa }) {
           onThanhCong={xuLyChiaSeThanhCong}
         />
       )}
-    </motion.article>
+    </article>
   );
 }
 
